@@ -37,21 +37,46 @@ The database migration and its rollback are version-controlled at:
 
 - **Apply:** [`supabase/migrations/20261207000000_public_dashboard_admin_access.sql`](./supabase/migrations/20261207000000_public_dashboard_admin_access.sql)
 - **Rollback:** [`supabase/rollback/20261207000000_restore_private_dashboard.sql`](./supabase/rollback/20261207000000_restore_private_dashboard.sql)
+- **SQL Editor apply:** [`supabase/sql-editor/apply_public_dashboard_admin_access.sql`](./supabase/sql-editor/apply_public_dashboard_admin_access.sql)
+- **SQL Editor rollback:** [`supabase/sql-editor/restore_private_dashboard.sql`](./supabase/sql-editor/restore_private_dashboard.sql)
+- **Disposable staging data:** [`supabase/verification/prepare_public_dashboard_staging.sql`](./supabase/verification/prepare_public_dashboard_staging.sql)
 - **Transactional verification procedure:** [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql)
 
 **Neither the migration nor rollback has been executed.** Review and test both files against a separate staging Supabase project first. Before a production change:
 
 1. Make and independently verify an access-controlled database backup.
-2. Confirm the three existing tables and their columns, triggers, constraints, and current owner-only RLS behavior in staging.
-3. Apply the migration in staging using the repository’s normal Supabase migration workflow. It requires a database migration owner able to transfer the new SECURITY DEFINER functions to `postgres`.
-4. Run both verification procedures below in staging, review the results, and confirm the existing financial regression suite.
+2. Confirm the three existing tables, their columns, triggers, constraints, and current owner-only RLS behavior in staging.
+3. Use either the unwrapped migration file with the normal migration runner, or the explicit `BEGIN`/`COMMIT` SQL Editor variant. Do not execute both.
+4. Run the staging procedure below, including rollback and the before/after wager fingerprint comparison.
 5. Apply the reviewed migration to production only after explicit approval and an approved maintenance window. No wager rows are changed by the migration.
 
-The migration snapshots existing policies, table/column grants, and RLS enabled/forced states in the non-API `courtside_private` schema before replacing policies. Its authorization table stores only the single designated administrator UUID (`c28a9eb6-2e0f-4424-85fd-c5a0f05e898f`); the UUID is not embedded in frontend code. The policy helper exposes only a boolean for the current authenticated caller.
+The migration preflight verifies the configured administrator exists in `auth.users`, checks every required column on the three existing tables, refuses to proceed if the `courtside_private` schema already exists, and refuses to replace either public function when its signature is already present. The functions are created, not replaced. It snapshots existing policies, table/column grants, and RLS enabled/forced states in the non-API `courtside_private` schema before replacing policies. Its authorization table stores only the single designated administrator UUID (`c28a9eb6-2e0f-4424-85fd-c5a0f05e898f`); the UUID is not embedded in frontend code. The policy helper exposes only a boolean for the current authenticated caller.
 
 All existing policies on `wagers`, `player_aliases`, and `user_preferences` are replaced (not supplemented). Authenticated table access is granted only with policies that require both the database administrator check and `auth.uid() = user_id`. Anonymous users receive no direct underlying-table permissions. The public read function is `SECURITY DEFINER`, owned by `postgres`, has a fixed `pg_catalog` search path, accepts only bounded pagination arguments, selects an explicit public projection, and binds results to the configured administrator row without accepting an owner identity from the caller.
 
-The rollback reconstructs the snapshotted pre-migration table policies, table/column grants, and RLS flags, then removes only the migration’s functions and private configuration schema. Run it only as a deliberate rollback, in reverse migration order. Do not remove the snapshot tables before rollback.
+The rollback reconstructs the snapshotted pre-migration table policies, table/column grants, and RLS flags, then removes only the migration’s functions and private configuration schema. In the same transaction, it compares every wager row before and after the rollback using bidirectional `EXCEPT ALL` checks; any difference raises an error and prevents a successful commit. Run it only as a deliberate rollback, in reverse migration order. Do not remove the snapshot tables before rollback.
+
+### Exact SQL Editor staging procedure
+
+Use a **new disposable Supabase project**, never production. The SQL below creates clearly synthetic test rows, and the verification procedure performs rollback-only test mutations. Delete the staging project after verification.
+
+1. In the staging project, create two users in **Authentication → Users**: one administrator test user and one non-administrator test user. Use fresh accounts with no existing rows in `wagers`, `player_aliases`, or `user_preferences`; record their UUIDs. In a staging-only SQL Editor copy of the apply script, replace every occurrence of the repository’s configured administrator UUID with the staging administrator UUID. Do not save that staging substitution into the repository.
+2. Open [`supabase/verification/prepare_public_dashboard_staging.sql`](./supabase/verification/prepare_public_dashboard_staging.sql), replace both instances of `REPLACE_WITH_DESIGNATED_STAGING_ADMIN_UUID`, and execute the **entire file** in the staging project’s SQL Editor as the database owner. It atomically creates two disposable wagers (one settled and one pending), one alias, and one preference for the test admin. It refuses to seed if that user already has rows. Confirm the final query returns both seeded wager IDs.
+3. Record the baseline wager row count and fingerprint by running:
+
+   ```sql
+   SELECT count(*) AS wager_rows,
+          md5(COALESCE(string_agg(to_jsonb(w)::text, E'\n' ORDER BY w.user_id::text, w.id::text), '')) AS wager_fingerprint
+   FROM public.wagers AS w;
+   ```
+
+4. Regenerate the SQL Editor variants from the migration-tool sources with `npm run sql-editor:generate`. In SQL Editor, paste the complete contents of [`supabase/sql-editor/apply_public_dashboard_admin_access.sql`](./supabase/sql-editor/apply_public_dashboard_admin_access.sql), make the staging-only administrator UUID substitution, and run the complete query as the database owner. The file explicitly begins with `BEGIN;` and ends with `COMMIT;`. Do not select or execute only part of it. If any statement errors, do not continue: issue `ROLLBACK;` in that SQL Editor session and investigate before retrying.
+5. Run the complete [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql) after replacing its admin and non-admin UUID placeholders. Its two seeded wager IDs are already configured. It tests anonymous read/mutation denial, non-admin isolation, admin access, pending-wager visibility, and the public-field allowlist; it ends with `ROLLBACK;`, so its temporary test mutations are not committed.
+6. Re-run the baseline query and confirm both the row count and fingerprint match the original values.
+7. In a separate SQL Editor execution, paste all of [`supabase/sql-editor/restore_private_dashboard.sql`](./supabase/sql-editor/restore_private_dashboard.sql) and run it as the database owner. The rollback wrapper is explicitly transactional and has its own in-transaction, bidirectional wager-row equivalence assertion. If it errors, do not commit; issue `ROLLBACK;` and retain the staging project for diagnosis.
+8. Run the baseline query a final time. Confirm the wager count and fingerprint still match, then delete the disposable staging project.
+
+The files under `supabase/migrations/` and `supabase/rollback/` are intentionally unwrapped for migration tooling. The SQL Editor variants are generated copies with explicit transaction boundaries; regenerate them after changing either source script. These procedures have not been run against Supabase.
 
 ## Security verification
 
@@ -81,7 +106,7 @@ The script does not print tokens, IDs, or wager contents. It does not test write
 
 ### SQL policy and mutation checks
 
-Use [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql) **only on staging** with a disposable non-admin test user that has no existing rows in the three private tables, an existing admin alias and preference, an existing admin wager, and an existing pending admin wager. Replace the test placeholders in a local copy. Run it as a migration/database owner in one SQL session. The script starts a transaction, creates only temporary fixture copies, tests anonymous reads and mutations, unauthorized reads/inserts/updates/deletes, administrator reads and writes, the public field allowlist, and pending-wager visibility, then ends with `ROLLBACK`. If any assertion fails, stop and explicitly roll back before closing the session.
+Use [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql) **only on staging**, following the exact SQL Editor procedure above. It requires the seeded admin wager, alias, preference, and pending wager, plus a separate test user with no rows in the private tables. It starts a transaction, creates only temporary fixture copies, tests anonymous reads and mutations, unauthorized reads/inserts/updates/deletes, administrator reads and writes, the public field allowlist, and pending-wager visibility, then ends with `ROLLBACK`. If any assertion fails, stop and explicitly roll back before closing the session.
 
 Do not use the transactional mutation checks against production. The API verifier is read-only and can be run separately against staging.
 

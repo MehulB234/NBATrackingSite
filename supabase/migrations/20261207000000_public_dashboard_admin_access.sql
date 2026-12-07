@@ -1,3 +1,90 @@
+DO $preflight$
+DECLARE
+  missing_columns text;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM auth.users
+    WHERE id = 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f'::uuid
+  ) THEN
+    RAISE EXCEPTION 'The configured Courtside IQ administrator does not exist in auth.users.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('wagers'), ('player_aliases'), ('user_preferences')) AS expected_tables(table_name)
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM pg_catalog.pg_class AS table_class
+      WHERE table_class.relname = expected_tables.table_name
+        AND table_class.relnamespace = 'public'::regnamespace
+        AND table_class.relkind = 'r'
+    )
+  ) THEN
+    RAISE EXCEPTION 'The required public tables must exist as ordinary tables so their security state can be snapshotted.';
+  END IF;
+
+  WITH expected_columns(table_name, column_name) AS (
+    VALUES
+      ('wagers', 'user_id'),
+      ('wagers', 'id'),
+      ('wagers', 'date'),
+      ('wagers', 'original_player_name'),
+      ('wagers', 'canonical_player_name'),
+      ('wagers', 'original_pick'),
+      ('wagers', 'market'),
+      ('wagers', 'direction'),
+      ('wagers', 'line'),
+      ('wagers', 'odds_american'),
+      ('wagers', 'stake_units'),
+      ('wagers', 'result'),
+      ('wagers', 'classification'),
+      ('wagers', 'is_dejuicer_parlay'),
+      ('wagers', 'is_hook_loss'),
+      ('wagers', 'overnight'),
+      ('wagers', 'collaborators'),
+      ('wagers', 'sportsbook'),
+      ('wagers', 'notes'),
+      ('wagers', 'created_at'),
+      ('wagers', 'updated_at'),
+      ('player_aliases', 'user_id'),
+      ('player_aliases', 'alias'),
+      ('player_aliases', 'canonical_name'),
+      ('user_preferences', 'user_id'),
+      ('user_preferences', 'theme'),
+      ('user_preferences', 'migration_completed'),
+      ('user_preferences', 'updated_at')
+  )
+  SELECT string_agg(
+    pg_catalog.format('public.%I.%I', expected.table_name, expected.column_name),
+    ', ' ORDER BY expected.table_name, expected.column_name
+  )
+  INTO missing_columns
+  FROM expected_columns AS expected
+  LEFT JOIN pg_catalog.pg_class AS table_class
+    ON table_class.relname = expected.table_name
+   AND table_class.relnamespace = 'public'::regnamespace
+    AND table_class.relkind = 'r'
+  LEFT JOIN pg_catalog.pg_attribute AS attribute
+    ON attribute.attrelid = table_class.oid
+   AND attribute.attname = expected.column_name
+   AND attribute.attnum > 0
+   AND NOT attribute.attisdropped
+  WHERE attribute.attnum IS NULL;
+
+  IF missing_columns IS NOT NULL THEN
+    RAISE EXCEPTION 'Required Courtside IQ table columns are missing: %.', missing_columns;
+  END IF;
+
+  IF pg_catalog.to_regprocedure('public.is_courtside_admin()') IS NOT NULL THEN
+    RAISE EXCEPTION 'public.is_courtside_admin() already exists; refusing to overwrite the existing function.';
+  END IF;
+  IF pg_catalog.to_regprocedure('public.public_wagers_page(integer,integer)') IS NOT NULL THEN
+    RAISE EXCEPTION 'public.public_wagers_page(integer,integer) already exists; refusing to overwrite the existing function.';
+  END IF;
+END;
+$preflight$;
+
 DO $guard_private_schema$
 BEGIN
   IF pg_catalog.to_regnamespace('courtside_private') IS NOT NULL THEN
@@ -176,7 +263,7 @@ ON CONFLICT (user_id) DO NOTHING;
 DELETE FROM courtside_private.admin_users
 WHERE user_id <> 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f'::uuid;
 
-CREATE OR REPLACE FUNCTION public.is_courtside_admin()
+CREATE FUNCTION public.is_courtside_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -239,7 +326,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.wagers, public.player_aliases, public.user_preferences
 TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.public_wagers_page(p_limit integer DEFAULT 500, p_offset integer DEFAULT 0)
+CREATE FUNCTION public.public_wagers_page(p_limit integer DEFAULT 500, p_offset integer DEFAULT 0)
 RETURNS TABLE (wager jsonb)
 LANGUAGE sql
 STABLE

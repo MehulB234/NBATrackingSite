@@ -1,28 +1,23 @@
-\set ON_ERROR_STOP on
-\set admin_user_id 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f'
-\set other_user_id 'REPLACE_WITH_DEDICATED_NON_ADMIN_TEST_USER_UUID'
-\set admin_wager_id 'REPLACE_WITH_EXISTING_ADMIN_WAGER_ID'
-\set pending_wager_id 'REPLACE_WITH_EXISTING_PENDING_ADMIN_WAGER_ID'
-
 BEGIN;
-SET LOCAL courtside.test_wager_id TO :'admin_wager_id';
-SET LOCAL courtside.test_pending_wager_id TO :'pending_wager_id';
-SET LOCAL courtside.test_other_user_id TO :'other_user_id';
+SELECT set_config('courtside.test_admin_user_id', 'REPLACE_WITH_DESIGNATED_STAGING_ADMIN_UUID', true);
+SELECT set_config('courtside.test_other_user_id', 'REPLACE_WITH_DEDICATED_NON_ADMIN_TEST_USER_UUID', true);
+SELECT set_config('courtside.test_wager_id', '11111111-1111-4111-8111-111111111101', true);
+SELECT set_config('courtside.test_pending_wager_id', '11111111-1111-4111-8111-111111111102', true);
 
 CREATE TEMP TABLE courtside_test_wager ON COMMIT DROP AS
 SELECT *
 FROM public.wagers
-WHERE user_id::text = :'admin_user_id'
-  AND id::text = :'admin_wager_id';
+WHERE user_id::text = current_setting('courtside.test_admin_user_id')
+  AND id::text = current_setting('courtside.test_wager_id');
 CREATE TEMP TABLE courtside_test_alias ON COMMIT DROP AS
 SELECT *
 FROM public.player_aliases
-WHERE user_id::text = :'admin_user_id'
+WHERE user_id::text = current_setting('courtside.test_admin_user_id')
 LIMIT 1;
 CREATE TEMP TABLE courtside_test_preference ON COMMIT DROP AS
 SELECT *
 FROM public.user_preferences
-WHERE user_id::text = :'admin_user_id'
+WHERE user_id::text = current_setting('courtside.test_admin_user_id')
 LIMIT 1;
 
 DO $test_fixtures$
@@ -44,10 +39,11 @@ BEGIN
 END;
 $test_fixtures$;
 
-UPDATE pg_temp.courtside_test_wager SET user_id = :'other_user_id';
+UPDATE pg_temp.courtside_test_wager SET user_id = current_setting('courtside.test_other_user_id')::uuid;
 UPDATE pg_temp.courtside_test_alias
-SET user_id = :'other_user_id', alias = alias || '-rls-test';
-UPDATE pg_temp.courtside_test_preference SET user_id = :'other_user_id';
+SET user_id = current_setting('courtside.test_other_user_id')::uuid, alias = alias || '-rls-test';
+UPDATE pg_temp.courtside_test_preference SET user_id = current_setting('courtside.test_other_user_id')::uuid;
+GRANT USAGE ON SCHEMA pg_temp TO anon, authenticated;
 GRANT SELECT ON TABLE pg_temp.courtside_test_wager, pg_temp.courtside_test_alias, pg_temp.courtside_test_preference TO anon, authenticated;
 
 SET LOCAL ROLE anon;
@@ -165,11 +161,11 @@ $anonymous_checks$;
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'other_user_id', true);
+SELECT set_config('request.jwt.claim.sub', current_setting('courtside.test_other_user_id'), true);
 DO $unauthorized_user_checks$
 DECLARE
   affected integer;
-  admin_id text := 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f';
+  admin_id text := current_setting('courtside.test_admin_user_id');
 BEGIN
   IF public.is_courtside_admin() THEN RAISE EXCEPTION 'The non-admin test account was authorized as administrator.'; END IF;
   IF EXISTS (SELECT 1 FROM public.wagers WHERE user_id::text = admin_id) OR
@@ -220,7 +216,7 @@ $unauthorized_user_checks$;
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'admin_user_id', true);
+SELECT set_config('request.jwt.claim.sub', current_setting('courtside.test_admin_user_id'), true);
 DO $administrator_checks$
 DECLARE
   affected integer;
@@ -230,10 +226,10 @@ BEGIN
   UPDATE public.wagers SET notes = notes WHERE id::text = current_setting('courtside.test_wager_id');
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 1 THEN RAISE EXCEPTION 'Administrator UPDATE of the selected wager was not authorized.'; END IF;
-  UPDATE public.player_aliases SET canonical_name = canonical_name WHERE user_id::text = 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f';
+  UPDATE public.player_aliases SET canonical_name = canonical_name WHERE user_id::text = current_setting('courtside.test_admin_user_id');
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected = 0 THEN RAISE EXCEPTION 'Administrator could not access owned aliases.'; END IF;
-  UPDATE public.user_preferences SET theme = theme WHERE user_id::text = 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f';
+  UPDATE public.user_preferences SET theme = theme WHERE user_id::text = current_setting('courtside.test_admin_user_id');
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 1 THEN RAISE EXCEPTION 'Administrator UPDATE of owned preferences was not authorized.'; END IF;
 
@@ -247,7 +243,8 @@ BEGIN
   ELSE
     UPDATE pg_temp.courtside_test_wager SET id = 'courtside-rls-admin-insert-test';
   END IF;
-  UPDATE pg_temp.courtside_test_wager SET user_id = 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f';
+  UPDATE pg_temp.courtside_test_wager
+  SET user_id = current_setting('courtside.test_admin_user_id')::uuid;
   INSERT INTO public.wagers SELECT * FROM pg_temp.courtside_test_wager;
   DELETE FROM public.wagers WHERE id::text = current_setting('courtside.test_wager_id');
   GET DIAGNOSTICS affected = ROW_COUNT;

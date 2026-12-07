@@ -1,3 +1,9 @@
+CREATE TEMP TABLE courtside_wagers_rollback_snapshot
+ON COMMIT DROP
+AS
+SELECT pg_catalog.to_jsonb(wager) AS wager_record
+FROM public.wagers AS wager;
+
 DO $restore_private_configuration$
 DECLARE
   target_table text;
@@ -156,3 +162,20 @@ DROP TABLE IF EXISTS courtside_private.original_table_grants;
 DROP TABLE IF EXISTS courtside_private.original_policies;
 DROP TABLE IF EXISTS courtside_private.original_table_security;
 DROP SCHEMA IF EXISTS courtside_private;
+
+DO $verify_wagers_preserved$
+BEGIN
+  IF EXISTS (
+    SELECT pg_catalog.to_jsonb(wager) AS wager_record
+    FROM public.wagers AS wager
+    EXCEPT ALL
+    SELECT wager_record FROM pg_temp.courtside_wagers_rollback_snapshot
+  ) OR EXISTS (
+    SELECT wager_record FROM pg_temp.courtside_wagers_rollback_snapshot
+    EXCEPT ALL
+    SELECT pg_catalog.to_jsonb(wager) FROM public.wagers AS wager
+  ) THEN
+    RAISE EXCEPTION 'Rollback changed one or more wager records; do not commit this transaction.';
+  END IF;
+END;
+$verify_wagers_preserved$;

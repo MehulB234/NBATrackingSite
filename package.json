@@ -11,6 +11,7 @@
     "check:privacy": "node scripts/check-production-privacy.mjs",
     "verify:rls": "node scripts/verify-supabase-rls.mjs",
     "verify:public-api": "node scripts/verify-public-api.mjs",
+    "sql-editor:generate": "node scripts/generate-sql-editor-scripts.mjs",
     "test": "vitest run"
   },
   "dependencies": {
