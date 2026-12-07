@@ -518,7 +518,7 @@ export function calculateHookLossAnalytics(bets: readonly Bet[]): HookLossAnalyt
 function calculateOfficialStreaksUnchecked(bets: readonly Bet[]): StreakSummary {
   const official = bets
     .filter((bet) => bet.classification === 'official' && bet.result !== 'pending')
-    .toSorted((left, right) => left.date.localeCompare(right.date) || left.id.localeCompare(right.id))
+    .toSorted((left, right) => left.date.localeCompare(right.date))
   let currentWinning = 0
   let currentLosing = 0
   let longestWinning = 0

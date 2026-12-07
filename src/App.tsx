@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { DashboardLayout } from './components/DashboardLayout'
 import { AddBetsPage } from './pages/AddBetsPage'
@@ -10,13 +10,40 @@ import { OverviewPage } from './pages/OverviewPage'
 import { PlayerAnalyticsPage } from './pages/PlayerAnalyticsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { TimingAnalyticsPage } from './pages/TimingAnalyticsPage'
-import { DEFAULT_PLAYER_ALIASES, normalizeAliasKey } from './data/playerAliases'
+import { normalizeAliasKey } from './data/playerAliases'
 import type { PlayerAliasMap } from './data/playerAliases'
 import type { Bet } from './types/bet'
+import {
+  getPersistenceError,
+  loadBrowserAppData,
+  reportPersistenceError,
+  saveAppData,
+  subscribeToPersistenceError,
+} from './data/appData'
 
 export default function App() {
-  const [bets, setBets] = useState<Bet[]>([])
-  const [playerAliases, setPlayerAliases] = useState<PlayerAliasMap>(DEFAULT_PLAYER_ALIASES)
+  const [initialData] = useState(loadBrowserAppData)
+  const [bets, setBets] = useState<Bet[]>(initialData.bets)
+  const [playerAliases, setPlayerAliases] = useState<PlayerAliasMap>(initialData.playerAliases)
+  const persistenceError = useSyncExternalStore(
+    subscribeToPersistenceError,
+    getPersistenceError,
+    getPersistenceError,
+  )
+
+  useEffect(() => {
+    if (!initialData.persistenceEnabled) {
+      reportPersistenceError(initialData.persistenceError)
+      return
+    }
+    try {
+      saveAppData(window.localStorage, bets, playerAliases)
+      reportPersistenceError(null)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'An unknown browser storage error occurred.'
+      reportPersistenceError(`Could not save your changes: ${message}. Changes remain available for this session.`)
+    }
+  }, [bets, initialData.persistenceEnabled, initialData.persistenceError, playerAliases])
 
   function addPlayerAlias(alias: string, canonicalName: string) {
     const cleanAlias = alias.trim()
@@ -39,6 +66,10 @@ export default function App() {
     )))
   }
 
+  function addBet(bet: Bet) {
+    setBets((current) => [bet, ...current])
+  }
+
   return (
     <BrowserRouter>
       <Routes>
@@ -46,7 +77,8 @@ export default function App() {
           <DashboardLayout
             bets={bets}
             playerAliases={playerAliases}
-            onAddBet={(bet) => setBets((current) => [bet, ...current])}
+            persistenceError={persistenceError}
+            onAddBet={addBet}
             onAddPlayerAlias={addPlayerAlias}
           />
         }>

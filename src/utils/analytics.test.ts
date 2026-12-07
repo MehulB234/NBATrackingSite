@@ -25,6 +25,7 @@ import {
   getUnresolvedPlayerAliases,
 } from './analytics'
 import { resolvePlayerAlias } from '../data/playerAliases'
+import { historicalBets } from '../data/historicalBets'
 
 function makeBet(id: string, overrides: Partial<Omit<Bet, 'id'>> = {}): Bet {
   return {
@@ -106,6 +107,43 @@ const seasonBets: Bet[] = [
 ]
 
 describe('bet settlement and season financials', () => {
+  it('matches the independent historical dataset regression totals', () => {
+    const summary = calculateSeasonSummary(historicalBets)
+    const timing = calculateTimingAnalytics(historicalBets)
+    const collaboration = calculateCollaborationAnalytics(historicalBets)
+    const a1 = collaboration.individual.find(({ collaborator }) => collaborator === 'A1')
+    const gally = collaboration.individual.find(({ collaborator }) => collaborator === 'Gally')
+    const hooks = calculateHookLossAnalytics(historicalBets)
+
+    expect(summary.totalWagers).toBe(146)
+    expect(summary.officialRecord.wins).toBe(89)
+    expect(summary.officialRecord.losses).toBe(52)
+    expect(formatPercentage(summary.winPercentage)).toBe('63.12%')
+    expect(summary.unitsWagered).toBe(137.49)
+    expect(summary.netProfit).toBeCloseTo(23.594774415793484, 12)
+    expect(formatPercentage(summary.roi)).toBe('17.16%')
+    expect(summary.ladderRecord.wins).toBe(0)
+    expect(summary.ladderRecord.losses).toBe(2)
+    expect(summary.ladderRecord.netProfit).toBe(-0.35)
+    expect(summary.lottoRecord.wins).toBe(0)
+    expect(summary.lottoRecord.losses).toBe(3)
+    expect(summary.lottoRecord.netProfit).toBeCloseTo(-0.45, 12)
+
+    expect(timing.overnight.officialRecord.wins).toBe(31)
+    expect(timing.overnight.officialRecord.losses).toBe(9)
+    expect(timing.overnight.netProfit).toBeCloseTo(16.379926, 6)
+    expect(timing.dayOf.officialRecord.wins).toBe(58)
+    expect(timing.dayOf.officialRecord.losses).toBe(43)
+    expect(timing.dayOf.netProfit).toBeCloseTo(7.214848, 6)
+
+    expect(a1?.overall.officialRecord.wins).toBe(7)
+    expect(a1?.overall.officialRecord.losses).toBe(2)
+    expect(gally?.overall.officialRecord.wins).toBe(3)
+    expect(gally?.overall.officialRecord.losses).toBe(0)
+    expect(hooks.totalHookLosses).toBe(8)
+    expect(hooks.unitsLost).toBe(7.5)
+  })
+
   it('calculates positive and negative American odds without rounding intermediates', () => {
     const positive = calculateSeasonSummary([makeBet('positive', { oddsAmerican: 150, stakeUnits: 1.25 })])
     const negative = calculateSeasonSummary([makeBet('negative', { oddsAmerican: -110, stakeUnits: 0.5 })])
@@ -316,6 +354,20 @@ describe('calendar, cumulative profit, drawdown, and streaks', () => {
       longestLosing: 1,
     })
     expect(calculateSeasonSummary(seasonBets).officialStreaks).toEqual(streaks)
+  })
+
+  it('uses original input order rather than IDs to break same-day streak ties', () => {
+    const sameDayBets = [
+      makeBet('z-original-first', { result: 'loss' }),
+      makeBet('a-original-second', { result: 'win' }),
+    ]
+
+    expect(calculateOfficialStreaks(sameDayBets)).toEqual({
+      currentWinning: 1,
+      longestWinning: 1,
+      currentLosing: 0,
+      longestLosing: 1,
+    })
   })
 })
 

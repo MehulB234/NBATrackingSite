@@ -24,6 +24,7 @@ import type { PlayerAliasMap } from '../data/playerAliases'
 interface DashboardLayoutProps {
   bets: Bet[]
   playerAliases: PlayerAliasMap
+  persistenceError: string | null
   onAddBet: (bet: Bet) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => void
 }
@@ -63,7 +64,7 @@ const pageTitles: Record<string, string> = {
   '/settings': 'Settings',
 }
 
-export function DashboardLayout({ bets, playerAliases, onAddBet, onAddPlayerAlias }: DashboardLayoutProps) {
+export function DashboardLayout({ bets, playerAliases, persistenceError, onAddBet, onAddPlayerAlias }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
@@ -190,6 +191,7 @@ export function DashboardLayout({ bets, playerAliases, onAddBet, onAddPlayerAlia
             <button type="button" className="topbar-avatar" aria-label="Account menu">ME</button>
           </div>
         </header>
+        {persistenceError && <div className="storage-warning" role="alert">{persistenceError}</div>}
         <div className="page-content">
           <Outlet context={{ bets, onAddBet: addBet, playerAliases, onAddPlayerAlias } satisfies DashboardContext} />
         </div>

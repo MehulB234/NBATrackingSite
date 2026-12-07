@@ -94,6 +94,7 @@ a { color: inherit; }
 .topbar-divider { width: 1px; height: 21px; background: #2a302f; }
 .topbar-avatar { width: 27px; height: 27px; color: #bfd0c5; background: #23332a; cursor: pointer; }
 .page-content { width: min(100%, 1420px); margin: 0 auto; padding: 42px 38px 58px; flex: 1; }
+.storage-warning { margin: 18px 38px 0; padding: 12px 15px; color: #f0c6a9; font-size: 12px; line-height: 1.5; background: rgba(120, 57, 34, .18); border: 1px solid rgba(188, 100, 65, .35); border-radius: 9px; }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
 .eyebrow { margin-bottom: 11px; color: #72c99b; font-size: 9px; font-weight: 700; letter-spacing: 1.45px; text-transform: uppercase; }
 .page-heading h1 { margin: 0; color: #ebefec; font-size: clamp(24px, 3vw, 31px); font-weight: 570; letter-spacing: -1.15px; line-height: 1.2; }
@@ -283,6 +284,7 @@ a { color: inherit; }
   .app-shell--collapsed .sidebar-help { justify-content: flex-start; padding-inline: 10px; }
   .topbar { height: 57px; padding-inline: 17px; }
   .topbar__left, .topbar__right { gap: 9px; }
+  .storage-warning { margin-inline: 17px; }
   .page-content { padding: 31px 17px 40px; }
   .app-footer { padding: 14px 17px 17px; font-size: 8px; }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
