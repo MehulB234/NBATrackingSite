@@ -99,6 +99,20 @@ export function normalizeAliasKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 }
 
+export function mergePlayerAliases(
+  savedAliases: PlayerAliasMap,
+  defaultAliases: PlayerAliasMap = DEFAULT_PLAYER_ALIASES,
+): PlayerAliasMap {
+  const merged = new Map<string, { alias: string; canonicalName: string }>()
+  for (const [alias, canonicalName] of Object.entries(defaultAliases)) {
+    merged.set(normalizeAliasKey(alias), { alias, canonicalName })
+  }
+  for (const [alias, canonicalName] of Object.entries(savedAliases)) {
+    merged.set(normalizeAliasKey(alias), { alias, canonicalName })
+  }
+  return Object.fromEntries([...merged.values()].map(({ alias, canonicalName }) => [alias, canonicalName]))
+}
+
 export function resolvePlayerAlias(
   originalName: string | null | undefined,
   aliases: PlayerAliasMap = DEFAULT_PLAYER_ALIASES,

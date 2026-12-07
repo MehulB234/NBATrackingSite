@@ -1,7 +1,7 @@
 import { calculateSeasonSummary } from '../utils/analytics'
 import type { Bet } from '../types/bet'
 import { BET_CLASSIFICATIONS, BET_DIRECTIONS, BET_MARKETS, BET_RESULTS } from '../types/bet'
-import { DEFAULT_PLAYER_ALIASES, resolvePlayerAlias } from './playerAliases'
+import { DEFAULT_PLAYER_ALIASES, mergePlayerAliases, normalizeAliasKey, resolvePlayerAlias } from './playerAliases'
 import type { PlayerAliasMap } from './playerAliases'
 import { historicalBets } from './historicalBets'
 
@@ -101,12 +101,22 @@ function fallbackAppData(error: unknown): AppData {
 
 function withResolvedAliases(bets: readonly Bet[], aliases: PlayerAliasMap): Bet[] {
   return bets.map((bet) => {
-    if (bet.market === 'PARLAY' || bet.canonicalPlayerName) return { ...bet }
+    if (bet.market === 'PARLAY' || bet.canonicalPlayerName?.trim()) return { ...bet }
     return {
       ...bet,
       canonicalPlayerName: resolvePlayerAlias(bet.originalPlayerName, aliases),
     }
   })
+}
+
+function aliasesMatch(left: PlayerAliasMap, right: PlayerAliasMap): boolean {
+  const normalized = (aliases: PlayerAliasMap) => Object.entries(aliases)
+    .map(([alias, canonicalName]) => [normalizeAliasKey(alias), canonicalName] as const)
+    .sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey))
+  const leftEntries = normalized(left)
+  const rightEntries = normalized(right)
+  return leftEntries.length === rightEntries.length &&
+    leftEntries.every(([key, value], index) => key === rightEntries[index][0] && value === rightEntries[index][1])
 }
 
 export function loadAppData(storage: Storage): AppData {
@@ -127,9 +137,26 @@ export function loadAppData(storage: Storage): AppData {
       throw new Error('Saved Courtside IQ data has an unsupported format.')
     }
     calculateSeasonSummary(parsed.bets)
+    const playerAliases = mergePlayerAliases(parsed.playerAliases)
+    const bets = withResolvedAliases(parsed.bets, playerAliases)
+    const hasAliasChanges = !aliasesMatch(parsed.playerAliases, playerAliases)
+    const hasResolvedPlayers = bets.some((bet, index) => bet.canonicalPlayerName !== parsed.bets[index].canonicalPlayerName)
+    if (hasAliasChanges || hasResolvedPlayers) {
+      try {
+        saveAppData(storage, bets, playerAliases, parsed.theme ?? 'light')
+      } catch (error) {
+        return {
+          bets,
+          playerAliases,
+          theme: parsed.theme ?? 'light',
+          persistenceError: `Could not persist player alias updates: ${describeStorageError(error)}. Saved wagers remain available for this session.`,
+          persistenceEnabled: false,
+        }
+      }
+    }
     return {
-      bets: parsed.bets,
-      playerAliases: parsed.playerAliases,
+      bets,
+      playerAliases,
       theme: parsed.theme ?? 'light',
       persistenceError: null,
       persistenceEnabled: true,
