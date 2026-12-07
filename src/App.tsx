@@ -20,11 +20,13 @@ import {
   saveAppData,
   subscribeToPersistenceError,
 } from './data/appData'
+import type { ThemePreference } from './data/appData'
 
 export default function App() {
   const [initialData] = useState(loadBrowserAppData)
   const [bets, setBets] = useState<Bet[]>(initialData.bets)
   const [playerAliases, setPlayerAliases] = useState<PlayerAliasMap>(initialData.playerAliases)
+  const [theme, setTheme] = useState<ThemePreference>(initialData.theme)
   const persistenceError = useSyncExternalStore(
     subscribeToPersistenceError,
     getPersistenceError,
@@ -37,13 +39,13 @@ export default function App() {
       return
     }
     try {
-      saveAppData(window.localStorage, bets, playerAliases)
+      saveAppData(window.localStorage, bets, playerAliases, theme)
       reportPersistenceError(null)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'An unknown browser storage error occurred.'
       reportPersistenceError(`Could not save your changes: ${message}. Changes remain available for this session.`)
     }
-  }, [bets, initialData.persistenceEnabled, initialData.persistenceError, playerAliases])
+  }, [bets, initialData.persistenceEnabled, initialData.persistenceError, playerAliases, theme])
 
   function addPlayerAlias(alias: string, canonicalName: string) {
     const cleanAlias = alias.trim()
@@ -77,6 +79,8 @@ export default function App() {
           <DashboardLayout
             bets={bets}
             playerAliases={playerAliases}
+            theme={theme}
+            onThemeChange={setTheme}
             persistenceError={persistenceError}
             onAddBet={addBet}
             onAddPlayerAlias={addPlayerAlias}

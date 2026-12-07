@@ -20,10 +20,13 @@ import type { LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { Bet, NewBet } from '../types/bet'
 import type { PlayerAliasMap } from '../data/playerAliases'
+import type { ThemePreference } from '../data/appData'
 
 interface DashboardLayoutProps {
   bets: Bet[]
   playerAliases: PlayerAliasMap
+  theme: ThemePreference
+  onThemeChange: (theme: ThemePreference) => void
   persistenceError: string | null
   onAddBet: (bet: Bet) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => void
@@ -49,6 +52,8 @@ export interface DashboardContext {
   bets: Bet[]
   onAddBet: (bet: NewBet) => void
   playerAliases: PlayerAliasMap
+  theme: ThemePreference
+  onThemeChange: (theme: ThemePreference) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => void
 }
 
@@ -64,7 +69,15 @@ const pageTitles: Record<string, string> = {
   '/settings': 'Settings',
 }
 
-export function DashboardLayout({ bets, playerAliases, persistenceError, onAddBet, onAddPlayerAlias }: DashboardLayoutProps) {
+export function DashboardLayout({
+  bets,
+  playerAliases,
+  theme,
+  onThemeChange,
+  persistenceError,
+  onAddBet,
+  onAddPlayerAlias,
+}: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
@@ -75,7 +88,7 @@ export function DashboardLayout({ bets, playerAliases, persistenceError, onAddBe
   }
 
   return (
-    <div className={`app-shell${collapsed ? ' app-shell--collapsed' : ''}`}>
+    <div className={`app-shell${collapsed ? ' app-shell--collapsed' : ''}`} data-theme={theme}>
       {mobileOpen && (
         <button
           type="button"
@@ -186,14 +199,22 @@ export function DashboardLayout({ bets, playerAliases, persistenceError, onAddBe
             </div>
           </div>
           <div className="topbar__right">
-            <div className="live-status"><span /> Data ready</div>
+            <span className="topbar-season">NBA 2026–27</span>
+            <div className="live-status"><span /> {bets.length} wagers saved</div>
             <div className="topbar-divider" />
-            <button type="button" className="topbar-avatar" aria-label="Account menu">ME</button>
+            <div className="topbar-avatar" aria-label="Courtside IQ">CI</div>
           </div>
         </header>
         {persistenceError && <div className="storage-warning" role="alert">{persistenceError}</div>}
         <div className="page-content">
-          <Outlet context={{ bets, onAddBet: addBet, playerAliases, onAddPlayerAlias } satisfies DashboardContext} />
+          <Outlet context={{
+            bets,
+            onAddBet: addBet,
+            playerAliases,
+            onAddPlayerAlias,
+            theme,
+            onThemeChange,
+          } satisfies DashboardContext} />
         </div>
         <footer className="app-footer">
           <span>Courtside IQ <span className="footer-dot">·</span> NBA 2026–27</span>

@@ -6,6 +6,7 @@ import type { PlayerAliasMap } from './playerAliases'
 import { historicalBets } from './historicalBets'
 
 export const APP_DATA_STORAGE_KEY = 'courtside-iq:app-data:v1'
+export type ThemePreference = 'light' | 'dark'
 
 let persistenceErrorSnapshot: string | null = null
 const persistenceErrorSubscribers = new Set<() => void>()
@@ -28,6 +29,7 @@ export function reportPersistenceError(error: string | null): void {
 export interface AppData {
   bets: Bet[]
   playerAliases: PlayerAliasMap
+  theme: ThemePreference
   persistenceError: string | null
   persistenceEnabled: boolean
 }
@@ -36,6 +38,7 @@ interface StoredAppData {
   version: 1
   bets: Bet[]
   playerAliases: PlayerAliasMap
+  theme?: ThemePreference
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,7 +80,8 @@ function isStoredAppData(value: unknown): value is StoredAppData {
     value.version === 1 &&
     Array.isArray(value.bets) &&
     value.bets.every(isBet) &&
-    isPlayerAliasMap(value.playerAliases)
+    isPlayerAliasMap(value.playerAliases) &&
+    (value.theme === undefined || value.theme === 'light' || value.theme === 'dark')
   )
 }
 
@@ -89,6 +93,7 @@ function fallbackAppData(error: unknown): AppData {
   return {
     bets: withResolvedAliases(historicalBets, DEFAULT_PLAYER_ALIASES),
     playerAliases: DEFAULT_PLAYER_ALIASES,
+    theme: 'light',
     persistenceError: `Could not load saved wagers: ${describeStorageError(error)}. Historical data is available for this session; saved data was not overwritten.`,
     persistenceEnabled: false,
   }
@@ -111,6 +116,7 @@ export function loadAppData(storage: Storage): AppData {
       return {
         bets: withResolvedAliases(historicalBets, DEFAULT_PLAYER_ALIASES),
         playerAliases: DEFAULT_PLAYER_ALIASES,
+        theme: 'light',
         persistenceError: null,
         persistenceEnabled: true,
       }
@@ -124,6 +130,7 @@ export function loadAppData(storage: Storage): AppData {
     return {
       bets: parsed.bets,
       playerAliases: parsed.playerAliases,
+      theme: parsed.theme ?? 'light',
       persistenceError: null,
       persistenceEnabled: true,
     }
@@ -144,11 +151,13 @@ export function saveAppData(
   storage: Storage,
   bets: readonly Bet[],
   playerAliases: PlayerAliasMap,
+  theme: ThemePreference = 'light',
 ): void {
   const data: StoredAppData = {
     version: 1,
     bets: [...bets],
     playerAliases,
+    theme,
   }
   storage.setItem(APP_DATA_STORAGE_KEY, JSON.stringify(data))
 }

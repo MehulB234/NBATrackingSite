@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import { Check, Database, Moon, ShieldCheck } from 'lucide-react'
+import { Check, Database, Monitor, ShieldCheck } from 'lucide-react'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
 import { normalizeAliasKey } from '../data/playerAliases'
 
 export function SettingsPage() {
-  const { playerAliases, onAddPlayerAlias } = useOutletContext<DashboardContext>()
-  const [compact, setCompact] = useState(false)
+  const { playerAliases, onAddPlayerAlias, theme, onThemeChange } = useOutletContext<DashboardContext>()
   const [saved, setSaved] = useState(false)
 
   function addAlias(event: FormEvent<HTMLFormElement>) {
@@ -31,28 +30,32 @@ export function SettingsPage() {
       <PageHeading title="Settings" description="Tune your workspace and manage your data preferences." />
       <div className="settings-stack">
         <section className="panel settings-panel">
-          <div className="settings-heading"><div className="settings-icon"><Moon size={18} /></div><div><h2>Appearance</h2><p>Make your workspace feel right.</p></div></div>
+          <div className="settings-heading"><div className="settings-icon"><Monitor size={18} /></div><div><h2>Appearance</h2><p>Choose the dashboard color theme. Your preference is saved automatically.</p></div></div>
           <div className="settings-row">
-            <div><strong>Compact layout</strong><span>Reduce spacing across tables and lists.</span></div>
-            <button className={`toggle${compact ? ' toggle--on' : ''}`} type="button" role="switch" aria-checked={compact} aria-label="Compact layout" onClick={() => setCompact((value) => !value)}><span /></button>
+            <div><strong>Color theme</strong><span>Light mode is the default; dark mode uses navy and slate.</span></div>
+            <select
+              className="season-setting"
+              aria-label="Color theme"
+              value={theme}
+              onChange={(event) => onThemeChange(event.target.value as 'light' | 'dark')}
+            >
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
           </div>
         </section>
         <section className="panel settings-panel">
-          <div className="settings-heading"><div className="settings-icon"><Database size={18} /></div><div><h2>Data &amp; storage</h2><p>Your betting data is yours.</p></div></div>
+          <div className="settings-heading"><div className="settings-icon"><Database size={18} /></div><div><h2>Data &amp; storage</h2><p>Your betting data stays in this browser.</p></div></div>
           <div className="settings-row">
-            <div><strong>Current data source</strong><span>Session-only storage · Supabase integration not connected</span></div>
-            <span className="storage-badge"><span /> Local session</span>
+            <div><strong>Current data source</strong><span>Local browser storage · Supabase is not connected</span></div>
+            <span className="storage-badge"><span /> Local storage</span>
           </div>
         </section>
         <section className="panel settings-panel">
-          <div className="settings-heading"><div className="settings-icon"><ShieldCheck size={18} /></div><div><h2>Season preferences</h2><p>Set the season shown throughout your dashboard.</p></div></div>
+          <div className="settings-heading"><div className="settings-icon"><ShieldCheck size={18} /></div><div><h2>Season</h2><p>Current analytics season.</p></div></div>
           <div className="settings-row">
             <div><strong>Active season</strong><span>Season context for your analytics.</span></div>
-            <select className="season-setting" defaultValue="2026-27"><option value="2026-27">NBA 2026–27</option></select>
-          </div>
-          <div className="settings-save">
-            {saved && <span role="status" className="save-status"><Check size={15} /> Preferences saved</span>}
-            <button className="button button--secondary" type="button" onClick={() => { setSaved(true); window.setTimeout(() => setSaved(false), 2500) }}>Save preferences</button>
+            <span className="storage-badge">NBA 2026–27</span>
           </div>
         </section>
         <section className="panel settings-panel">
@@ -62,13 +65,13 @@ export function SettingsPage() {
             <label className="form-field"><span>Verified canonical name</span><input name="canonicalName" placeholder="Full player name" required /></label>
             <button type="submit" className="button button--primary">Add mapping</button>
           </form>
-          {saved && <span role="status" className="save-status"><Check size={15} /> Alias mapping saved for this session</span>}
+          {saved && <span role="status" className="save-status"><Check size={15} /> Alias mapping saved to this browser</span>}
           <div className="alias-map-list">
             {aliases.map(([alias, canonicalName]) => (
               <div className="alias-map-row" key={alias}><span>{alias}</span><span>→</span><strong>{canonicalName}</strong></div>
             ))}
           </div>
-          <p className="alias-note">Unresolved wager names can be reviewed and mapped on Player Analytics. Alias changes update matching wagers in this session.</p>
+          <p className="alias-note">Unresolved wager names can be reviewed and mapped on Player Analytics. Alias changes update matching wagers and are saved automatically.</p>
         </section>
       </div>
     </>

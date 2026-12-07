@@ -48,6 +48,8 @@ describe('persisted dashboard data', () => {
       originalPick: 'Player over 20.5 points',
     })
     expect(loadedWagers.playerAliases.Rookie).toBe('Verified Player')
+    saveAppData(storage, loadedWagers.bets, loadedWagers.playerAliases, 'dark')
+    expect(loadAppData(storage).theme).toBe('dark')
 
     saveAppData(storage, [], { Rook: 'Verified Player' })
     const loaded = loadAppData(storage)
