@@ -5,8 +5,10 @@ import {
   ChartNoAxesCombined,
   ChevronLeft,
   CircleHelp,
+  Clock3,
   ClipboardList,
   Command,
+  Handshake,
   LayoutDashboard,
   Menu,
   Plus,
@@ -17,10 +19,13 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { Bet, NewBet } from '../types/bet'
+import type { PlayerAliasMap } from '../data/playerAliases'
 
 interface DashboardLayoutProps {
   bets: Bet[]
+  playerAliases: PlayerAliasMap
   onAddBet: (bet: Bet) => void
+  onAddPlayerAlias: (alias: string, canonicalName: string) => void
 }
 
 interface NavigationItem {
@@ -31,28 +36,34 @@ interface NavigationItem {
 
 const navigation: NavigationItem[] = [
   { label: 'Overview', to: '/', icon: LayoutDashboard },
-  { label: 'Bet history', to: '/history', icon: ClipboardList },
-  { label: 'Market analytics', to: '/markets', icon: ChartNoAxesCombined },
-  { label: 'Player analytics', to: '/players', icon: Users },
+  { label: 'Bet History', to: '/history', icon: ClipboardList },
+  { label: 'Market Analytics', to: '/markets', icon: ChartNoAxesCombined },
+  { label: 'Player Analytics', to: '/players', icon: Users },
+  { label: 'Timing Analytics', to: '/timing', icon: Clock3 },
+  { label: 'Collaboration Analytics', to: '/collaboration', icon: Handshake },
   { label: 'Calendar', to: '/calendar', icon: CalendarDays },
 ]
 
 export interface DashboardContext {
   bets: Bet[]
   onAddBet: (bet: NewBet) => void
+  playerAliases: PlayerAliasMap
+  onAddPlayerAlias: (alias: string, canonicalName: string) => void
 }
 
 const pageTitles: Record<string, string> = {
   '/': 'Overview',
-  '/history': 'Bet history',
-  '/markets': 'Market analytics',
-  '/players': 'Player analytics',
+  '/history': 'Bet History',
+  '/markets': 'Market Analytics',
+  '/players': 'Player Analytics',
+  '/timing': 'Timing Analytics',
+  '/collaboration': 'Collaboration Analytics',
   '/calendar': 'Calendar',
-  '/add': 'Add bets',
+  '/add': 'Add Bets',
   '/settings': 'Settings',
 }
 
-export function DashboardLayout({ bets, onAddBet }: DashboardLayoutProps) {
+export function DashboardLayout({ bets, playerAliases, onAddBet, onAddPlayerAlias }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
@@ -105,7 +116,7 @@ export function DashboardLayout({ bets, onAddBet }: DashboardLayoutProps) {
             >
               <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
               <span>{label}</span>
-              {label === 'Bet history' && bets.length > 0 && (
+              {label === 'Bet History' && bets.length > 0 && (
                 <span className="nav-link__count">{bets.length}</span>
               )}
             </NavLink>
@@ -118,10 +129,10 @@ export function DashboardLayout({ bets, onAddBet }: DashboardLayoutProps) {
             to="/add"
             className={({ isActive }) => `nav-link${isActive ? ' nav-link--active' : ''}`}
             onClick={() => setMobileOpen(false)}
-            title={collapsed ? 'Add bets' : undefined}
+            title={collapsed ? 'Add Bets' : undefined}
           >
             <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
-            <span>Add bets</span>
+            <span>Add Bets</span>
           </NavLink>
           <NavLink
             to="/settings"
@@ -180,7 +191,7 @@ export function DashboardLayout({ bets, onAddBet }: DashboardLayoutProps) {
           </div>
         </header>
         <div className="page-content">
-          <Outlet context={{ bets, onAddBet: addBet } satisfies DashboardContext} />
+          <Outlet context={{ bets, onAddBet: addBet, playerAliases, onAddPlayerAlias } satisfies DashboardContext} />
         </div>
         <footer className="app-footer">
           <span>Courtside IQ <span className="footer-dot">·</span> NBA 2026–27</span>
