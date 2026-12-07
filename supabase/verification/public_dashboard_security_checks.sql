@@ -9,6 +9,11 @@ SELECT *
 FROM public.wagers
 WHERE user_id::text = current_setting('courtside.test_admin_user_id')
   AND id::text = current_setting('courtside.test_wager_id');
+CREATE TEMP TABLE courtside_test_admin_insert ON COMMIT DROP AS
+SELECT *
+FROM public.wagers
+WHERE user_id::text = current_setting('courtside.test_admin_user_id')
+  AND id::text = current_setting('courtside.test_wager_id');
 CREATE TEMP TABLE courtside_test_alias ON COMMIT DROP AS
 SELECT *
 FROM public.player_aliases
@@ -24,6 +29,9 @@ DO $test_fixtures$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_temp.courtside_test_wager) THEN
     RAISE EXCEPTION 'The configured administrator wager does not exist.';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_temp.courtside_test_admin_insert) THEN
+    RAISE EXCEPTION 'The administrator insert fixture could not be created.';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_temp.courtside_test_alias) THEN
     RAISE EXCEPTION 'An existing administrator alias is required for the rollback-only alias checks.';
@@ -43,8 +51,44 @@ UPDATE pg_temp.courtside_test_wager SET user_id = current_setting('courtside.tes
 UPDATE pg_temp.courtside_test_alias
 SET user_id = current_setting('courtside.test_other_user_id')::uuid, alias = alias || '-rls-test';
 UPDATE pg_temp.courtside_test_preference SET user_id = current_setting('courtside.test_other_user_id')::uuid;
-GRANT USAGE ON SCHEMA pg_temp TO anon, authenticated;
-GRANT SELECT ON TABLE pg_temp.courtside_test_wager, pg_temp.courtside_test_alias, pg_temp.courtside_test_preference TO anon, authenticated;
+
+DO $grant_temp_fixture_access$
+DECLARE
+  temp_schema_name name;
+  id_type text;
+BEGIN
+  SELECT temp_namespace.nspname
+  INTO temp_schema_name
+  FROM pg_catalog.pg_namespace AS temp_namespace
+  WHERE temp_namespace.oid = pg_catalog.pg_my_temp_schema();
+  IF temp_schema_name IS NULL THEN
+    RAISE EXCEPTION 'The SQL Editor session temporary schema was not initialized.';
+  END IF;
+
+  EXECUTE pg_catalog.format('GRANT USAGE ON SCHEMA %I TO anon, authenticated', temp_schema_name);
+  EXECUTE pg_catalog.format(
+    'GRANT SELECT ON TABLE %I.%I, %I.%I, %I.%I, %I.%I TO anon, authenticated',
+    temp_schema_name, 'courtside_test_wager',
+    temp_schema_name, 'courtside_test_admin_insert',
+    temp_schema_name, 'courtside_test_alias',
+    temp_schema_name, 'courtside_test_preference'
+  );
+
+  SELECT pg_catalog.format_type(attribute.atttypid, attribute.atttypmod)
+  INTO id_type
+  FROM pg_catalog.pg_attribute AS attribute
+  JOIN pg_catalog.pg_class AS table_class ON table_class.oid = attribute.attrelid
+  WHERE table_class.relnamespace = pg_catalog.pg_my_temp_schema()
+    AND table_class.relname = 'courtside_test_admin_insert'
+    AND attribute.attname = 'id'
+    AND attribute.attnum > 0;
+  IF id_type = 'uuid' THEN
+    UPDATE pg_temp.courtside_test_admin_insert SET id = gen_random_uuid();
+  ELSE
+    UPDATE pg_temp.courtside_test_admin_insert SET id = 'courtside-rls-admin-insert-test';
+  END IF;
+END;
+$grant_temp_fixture_access$;
 
 SET LOCAL ROLE anon;
 DO $anonymous_checks$
@@ -220,7 +264,6 @@ SELECT set_config('request.jwt.claim.sub', current_setting('courtside.test_admin
 DO $administrator_checks$
 DECLARE
   affected integer;
-  id_type text;
 BEGIN
   IF NOT public.is_courtside_admin() THEN RAISE EXCEPTION 'The designated administrator was not authorized.'; END IF;
   UPDATE public.wagers SET notes = notes WHERE id::text = current_setting('courtside.test_wager_id');
@@ -233,19 +276,7 @@ BEGIN
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 1 THEN RAISE EXCEPTION 'Administrator UPDATE of owned preferences was not authorized.'; END IF;
 
-  SELECT pg_catalog.format_type(a.atttypid, a.atttypmod) INTO id_type
-  FROM pg_catalog.pg_attribute AS a
-  WHERE a.attrelid = 'pg_temp.courtside_test_wager'::regclass
-    AND a.attname = 'id'
-    AND a.attnum > 0;
-  IF id_type = 'uuid' THEN
-    UPDATE pg_temp.courtside_test_wager SET id = gen_random_uuid();
-  ELSE
-    UPDATE pg_temp.courtside_test_wager SET id = 'courtside-rls-admin-insert-test';
-  END IF;
-  UPDATE pg_temp.courtside_test_wager
-  SET user_id = current_setting('courtside.test_admin_user_id')::uuid;
-  INSERT INTO public.wagers SELECT * FROM pg_temp.courtside_test_wager;
+  INSERT INTO public.wagers SELECT * FROM pg_temp.courtside_test_admin_insert;
   DELETE FROM public.wagers WHERE id::text = current_setting('courtside.test_wager_id');
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 1 THEN RAISE EXCEPTION 'Administrator DELETE of the selected wager was not authorized.'; END IF;

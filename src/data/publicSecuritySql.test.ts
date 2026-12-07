@@ -83,5 +83,18 @@ describe('public dashboard database migration', () => {
     expect(checks.trimEnd().endsWith('ROLLBACK;')).toBe(true)
     expect(checks).not.toMatch(/^\\(?:set|prompt|include|i)\b/m)
     expect(checks).toContain('REPLACE_WITH_DESIGNATED_STAGING_ADMIN_UUID')
+    expect(checks).toContain('pg_catalog.pg_my_temp_schema()')
+    expect(checks).toContain('pg_catalog.pg_namespace')
+    expect(checks).toContain("GRANT USAGE ON SCHEMA %I TO anon, authenticated")
+    expect(checks).not.toContain('GRANT USAGE ON SCHEMA pg_temp')
+    expect(checks).toContain('courtside_test_admin_insert')
+    expect(checks).toContain('GRANT SELECT ON TABLE %I.%I')
+    expect([...checks.matchAll(/\bpg_temp\.([a-z_]+)/g)].map((match) => match[1]))
+      .toEqual(expect.arrayContaining([
+        'courtside_test_wager',
+        'courtside_test_admin_insert',
+        'courtside_test_alias',
+        'courtside_test_preference',
+      ]))
   })
 })
