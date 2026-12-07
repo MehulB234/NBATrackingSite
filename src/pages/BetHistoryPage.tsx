@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
+import { WagerForm } from '../components/WagerForm'
+import { wagerToFormValue } from '../utils/wagerForm'
+import { betsToCsv, downloadTextFile } from '../utils/dataManagement'
 import {
   calculateBetSettlement,
   formatUnits,
@@ -35,7 +38,19 @@ function wagerProfit(bet: Bet): number | null {
   return calculateBetSettlement(bet)?.netProfitUnits ?? null
 }
 
-function WagerMobileCard({ bet }: { bet: Bet }) {
+function WagerMobileCard({
+  bet,
+  selected,
+  onSelect,
+  onEdit,
+  onDelete,
+}: {
+  bet: Bet
+  selected: boolean
+  onSelect: (id: string, selected: boolean) => void
+  onEdit: (bet: Bet) => void
+  onDelete: (bet: Bet) => void
+}) {
   const profit = wagerProfit(bet)
   return (
     <article className="ledger-card">
@@ -57,12 +72,17 @@ function WagerMobileCard({ bet }: { bet: Bet }) {
         <div><span>Sportsbook</span><strong>{bet.sportsbook ?? '—'}</strong></div>
         <div><span>Notes</span><strong>{bet.notes ?? '—'}</strong></div>
       </details>
+      <div className="ledger-card__actions">
+        <label className="filter-check"><input type="checkbox" checked={selected} onChange={(event) => onSelect(bet.id, event.target.checked)} /> Select</label>
+        <button type="button" className="button button--secondary" onClick={() => onEdit(bet)}><Pencil size={14} /> Edit</button>
+        <button type="button" className="button button--danger" onClick={() => onDelete(bet)}><Trash2 size={14} /> Delete</button>
+      </div>
     </article>
   )
 }
 
 export function BetHistoryPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets, playerAliases, onUpdateBet, onDeleteBets } = useOutletContext<DashboardContext>()
   const [query, setQuery] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -80,6 +100,9 @@ export function BetHistoryPage() {
   const [descending, setDescending] = useState(true)
   const [page, setPage] = useState(0)
   const [pageSize, setPageSize] = useState(15)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [editingBet, setEditingBet] = useState<Bet | null>(null)
+  const [actionMessage, setActionMessage] = useState('')
   const collaboratorNames = getCollaboratorNames(bets)
   const normalizedQuery = query.trim().toLocaleLowerCase()
 
@@ -122,6 +145,35 @@ export function BetHistoryPage() {
   const pageCount = Math.max(1, Math.ceil(filteredBets.length / pageSize))
   const currentPage = Math.min(page, pageCount - 1)
   const pageBets = filteredBets.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+  const allPageSelected = pageBets.length > 0 && pageBets.every((bet) => selectedIds.includes(bet.id))
+
+  function selectBet(id: string, selected: boolean) {
+    setSelectedIds((current) => selected
+      ? current.includes(id) ? current : [...current, id]
+      : current.filter((selectedId) => selectedId !== id))
+  }
+
+  function deleteOne(bet: Bet) {
+    if (!window.confirm(`Delete this wager from ${new Date(`${bet.date}T12:00:00`).toLocaleDateString()}? This cannot be undone.`)) return
+    onDeleteBets([bet.id])
+    setSelectedIds((current) => current.filter((id) => id !== bet.id))
+    setActionMessage('Wager deleted.')
+  }
+
+  function deleteSelected() {
+    if (!selectedIds.length) return
+    if (!window.confirm(`Delete ${selectedIds.length} selected wager${selectedIds.length === 1 ? '' : 's'}? This cannot be undone.`)) return
+    onDeleteBets(selectedIds)
+    setSelectedIds([])
+    setActionMessage('Selected wagers deleted.')
+  }
+
+  function saveEdit(wager: import('../types/bet').NewBet) {
+    if (!editingBet) return
+    onUpdateBet(editingBet.id, wager)
+    setEditingBet(null)
+    setActionMessage('Wager updated.')
+  }
 
   function sortBy(key: SortKey) {
     if (sortKey === key) setDescending((value) => !value)
@@ -161,9 +213,16 @@ export function BetHistoryPage() {
       <section className="panel ledger-panel">
         <div className="panel-heading">
           <div><h2>All wagers</h2><p>{filteredBets.length === 0 ? 'No wagers found' : `Showing ${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, filteredBets.length)} of ${filteredBets.length}`}</p></div>
-          <label className="page-size"><span>Rows</span><select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}><option value={10}>10</option><option value={15}>15</option><option value={25}>25</option></select></label>
+          <div className="ledger-toolbar-actions">
+            <label className="page-size"><span>Rows</span><select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(0) }}><option value={10}>10</option><option value={15}>15</option><option value={25}>25</option></select></label>
+            <button type="button" className="button button--secondary" disabled={!filteredBets.length} onClick={() => downloadTextFile('courtside-iq-filtered-wagers.csv', betsToCsv(filteredBets), 'text/csv;charset=utf-8')}><Download size={15} /> Export filtered CSV</button>
+            <button type="button" className="button button--danger" disabled={!selectedIds.length} onClick={deleteSelected}><Trash2 size={15} /> Delete selected ({selectedIds.length})</button>
+          </div>
         </div>
-        <div className="history-filters">
+        {actionMessage && <div className="form-success" role="status">{actionMessage}</div>}
+        <details className="history-filter-details" open>
+          <summary>Filters{hasFilters ? ' · active' : ''}</summary>
+          <div className="history-filters">
           <label className="form-field history-search"><span>Search wagers</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Player, pick, sportsbook, notes…" /></label>
           <label className="form-field"><span>From</span><input aria-label="Date from" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
           <label className="form-field"><span>To</span><input aria-label="Date to" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
@@ -190,22 +249,28 @@ export function BetHistoryPage() {
           <label className="filter-check"><input type="checkbox" checked={hooksOnly} onChange={(event) => setHooksOnly(event.target.checked)} /> Hook losses</label>
           <label className="filter-check"><input type="checkbox" checked={dejuicerOnly} onChange={(event) => setDejuicerOnly(event.target.checked)} /> Dejuicer parlays</label>
           {hasFilters && <button className="text-link filter-clear" type="button" onClick={clearFilters}>Clear filters</button>}
-        </div>
+          </div>
+        </details>
 
         {pageBets.length === 0 ? <EmptyState title={bets.length === 0 ? 'No wagers in your history' : 'No wagers match these filters'} description="Adjust or clear the filters to see more results." /> : (
           <>
             <div className="ledger-desktop table-scroll">
               <table className="bet-table ledger-table">
                 <thead><tr>
+                  <th><input type="checkbox" aria-label="Select all wagers on this page" checked={allPageSelected} onChange={(event) => {
+                    if (event.target.checked) setSelectedIds((current) => [...new Set([...current, ...pageBets.map((bet) => bet.id)])])
+                    else setSelectedIds((current) => current.filter((id) => !pageBets.some((bet) => bet.id === id)))
+                  }} /></th>
                   {sortHeading('Date', 'date')}{sortHeading('Player / pick', 'player')}{sortHeading('Market', 'market')}
                   {sortHeading('Type', 'classification')}{sortHeading('Odds / stake', 'odds')}{sortHeading('Result', 'result')}
-                  {sortHeading('Net profit', 'profit')}
+                  {sortHeading('Net profit', 'profit')}<th>Actions</th>
                 </tr></thead>
                 <tbody>
                   {pageBets.map((bet) => {
                     const profit = wagerProfit(bet)
                     return (
                       <tr key={bet.id}>
+                        <td><input type="checkbox" aria-label={`Select wager ${bet.id}`} checked={selectedIds.includes(bet.id)} onChange={(event) => selectBet(bet.id, event.target.checked)} /></td>
                         <td>{new Date(`${bet.date}T12:00:00`).toLocaleDateString()}</td>
                         <td className="ledger-pick-cell">
                           <strong>{bet.originalPlayerName ?? 'Multi-selection'}{bet.canonicalPlayerName ? ` · ${bet.canonicalPlayerName}` : ''}</strong>
@@ -216,6 +281,7 @@ export function BetHistoryPage() {
                         <td className="tabular-number">{bet.oddsAmerican > 0 ? `+${bet.oddsAmerican}` : bet.oddsAmerican}<small className="table-subtext">{formatUnits(bet.stakeUnits)}u stake</small></td>
                         <td><span className={`result-pill result-pill--${bet.result}`}>{resultLabels[bet.result]}</span></td>
                         <td className={`tabular-number ${profit === null ? '' : profit >= 0 ? 'positive-value' : 'negative-value'}`}>{profit === null ? '—' : `${profit > 0 ? '+' : ''}${formatUnits(profit)}u`}</td>
+                        <td><div className="table-actions"><button type="button" className="icon-button" aria-label={`Edit wager ${bet.id}`} onClick={() => setEditingBet(bet)}><Pencil size={15} /></button><button type="button" className="icon-button icon-button--danger" aria-label={`Delete wager ${bet.id}`} onClick={() => deleteOne(bet)}><Trash2 size={15} /></button></div></td>
                       </tr>
                     )
                   })}
@@ -223,7 +289,7 @@ export function BetHistoryPage() {
               </table>
             </div>
             <div className="ledger-mobile">
-              {pageBets.map((bet) => <WagerMobileCard bet={bet} key={bet.id} />)}
+              {pageBets.map((bet) => <WagerMobileCard bet={bet} key={bet.id} selected={selectedIds.includes(bet.id)} onSelect={selectBet} onEdit={setEditingBet} onDelete={deleteOne} />)}
             </div>
             <div className="pagination">
               <span>Page {currentPage + 1} of {pageCount}</span>
@@ -233,6 +299,21 @@ export function BetHistoryPage() {
           </>
         )}
       </section>
+      {editingBet && (
+        <div className="dialog-scrim">
+          <section className="panel wager-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-wager-heading">
+            <div className="panel-heading"><div><h2 id="edit-wager-heading">Edit wager</h2><p>ID {editingBet.id} is preserved when you save.</p></div><button type="button" className="icon-button" aria-label="Close edit wager" onClick={() => setEditingBet(null)}>×</button></div>
+            <WagerForm
+              initialValue={wagerToFormValue(editingBet)}
+              aliases={playerAliases}
+              existingBets={bets.filter((bet) => bet.id !== editingBet.id)}
+              submitLabel="Save changes"
+              onSubmit={saveEdit}
+              onCancel={() => setEditingBet(null)}
+            />
+          </section>
+        </div>
+      )}
     </>
   )
 }

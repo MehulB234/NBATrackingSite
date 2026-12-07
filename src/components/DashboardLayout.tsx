@@ -4,7 +4,6 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ChevronLeft,
-  CircleHelp,
   Clock3,
   ClipboardList,
   Command,
@@ -21,6 +20,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { Bet, NewBet } from '../types/bet'
 import type { PlayerAliasMap } from '../data/playerAliases'
 import type { ThemePreference } from '../data/appData'
+import type { BackupData } from '../utils/dataManagement'
 
 interface DashboardLayoutProps {
   bets: Bet[]
@@ -29,7 +29,12 @@ interface DashboardLayoutProps {
   onThemeChange: (theme: ThemePreference) => void
   persistenceError: string | null
   onAddBet: (bet: Bet) => void
+  onAddBets: (bets: Bet[]) => void
+  onUpdateBet: (id: string, wager: NewBet) => void
+  onDeleteBets: (ids: readonly string[]) => void
+  onRestoreData: (data: BackupData) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => void
+  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => void
 }
 
 interface NavigationItem {
@@ -51,10 +56,15 @@ const navigation: NavigationItem[] = [
 export interface DashboardContext {
   bets: Bet[]
   onAddBet: (bet: NewBet) => void
+  onAddBets: (bets: NewBet[]) => void
+  onUpdateBet: (id: string, wager: NewBet) => void
+  onDeleteBets: (ids: readonly string[]) => void
+  onRestoreData: (data: BackupData) => void
   playerAliases: PlayerAliasMap
   theme: ThemePreference
   onThemeChange: (theme: ThemePreference) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => void
+  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => void
 }
 
 const pageTitles: Record<string, string> = {
@@ -76,7 +86,12 @@ export function DashboardLayout({
   onThemeChange,
   persistenceError,
   onAddBet,
+  onAddBets,
+  onUpdateBet,
+  onDeleteBets,
+  onRestoreData,
   onAddPlayerAlias,
+  onAddPlayerAliases,
 }: DashboardLayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -85,6 +100,10 @@ export function DashboardLayout({
 
   function addBet(bet: NewBet) {
     onAddBet({ ...bet, id: crypto.randomUUID() })
+  }
+
+  function addBets(newBets: NewBet[]) {
+    onAddBets(newBets.map((bet) => ({ ...bet, id: crypto.randomUUID() })))
   }
 
   return (
@@ -160,10 +179,6 @@ export function DashboardLayout({
         </nav>
 
         <div className="sidebar__bottom">
-          <div className="sidebar-help">
-            <CircleHelp size={17} aria-hidden="true" />
-            <span>Help center</span>
-          </div>
           <div className="sidebar-profile">
             <div className="avatar">ME</div>
             <div className="sidebar-profile__details">
@@ -210,8 +225,13 @@ export function DashboardLayout({
           <Outlet context={{
             bets,
             onAddBet: addBet,
+            onAddBets: addBets,
+            onUpdateBet,
+            onDeleteBets,
+            onRestoreData,
             playerAliases,
             onAddPlayerAlias,
+            onAddPlayerAliases,
             theme,
             onThemeChange,
           } satisfies DashboardContext} />

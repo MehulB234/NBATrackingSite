@@ -208,7 +208,7 @@ export function OverviewPage() {
             <section className="panel chart-panel">
               <div className="panel-heading"><div><h2>Profit by market</h2><p>Horizontal comparison · statistical markets and parlays</p></div></div>
               <Suspense fallback={<div className="chart-placeholder" />}>
-                <ProfitMetricChart data={marketRows.map((row) => ({ label: row.market ?? 'Unknown', value: row.netProfit }))} label="Market profit" height={310} />
+                <ProfitMetricChart data={marketRows.map((row) => ({ label: row.market ?? 'Unknown', value: row.netProfit }))} label="Market profit" height={310} showValues />
               </Suspense>
             </section>
           </div>

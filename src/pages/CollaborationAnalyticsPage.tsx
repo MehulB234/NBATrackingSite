@@ -58,14 +58,6 @@ export function CollaborationAnalyticsPage() {
       ) : (
         <Suspense fallback={<div className="chart-placeholder" />}>
         <div className="analytics-stack">
-          <section className="panel chart-panel">
-            <div className="panel-heading"><div><h2>Solo vs. collaborative</h2><p>Each wager appears once in these mutually exclusive groups.</p></div></div>
-            <div className="chart-comparison-grid chart-comparison-grid--two">
-              <div><h3>Net profit</h3><ProfitMetricChart data={groupRows.map(({ label, summary }) => ({ label, value: summary.netProfit }))} label="Net profit" horizontal={false} height={230} /></div>
-              <div><h3>Official win percentage</h3><ProfitMetricChart data={groupRows.map(({ label, summary }) => ({ label, value: summary.officialRecord.winPercentage }))} label="Win percentage" format="percentage" horizontal={false} height={230} /></div>
-            </div>
-          </section>
-
           <section className="collaborator-section">
             <div className="section-heading"><div><h2>Collaborators</h2><p>Dynamic roster · shared wagers are attributed in full to each listed person here.</p></div><span className="tag tag--blue">{collaborators.length} collaborators</span></div>
             <div className="collaborator-card-grid">
@@ -78,6 +70,14 @@ export function CollaborationAnalyticsPage() {
                   dayOf={dayOf}
                 />
               ))}
+            </div>
+          </section>
+
+          <section className="panel chart-panel">
+            <div className="panel-heading"><div><h2>Solo vs. collaborative</h2><p>Each wager appears once in these mutually exclusive groups.</p></div></div>
+            <div className="chart-comparison-grid chart-comparison-grid--two">
+              <div><h3>Net profit</h3><ProfitMetricChart data={groupRows.map(({ label, summary }) => ({ label, value: summary.netProfit }))} label="Net profit" horizontal={false} height={230} /></div>
+              <div><h3>Official win percentage</h3><ProfitMetricChart data={groupRows.map(({ label, summary }) => ({ label, value: summary.officialRecord.winPercentage }))} label="Win percentage" format="percentage" horizontal={false} height={230} /></div>
             </div>
           </section>
 

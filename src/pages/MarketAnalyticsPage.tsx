@@ -44,7 +44,8 @@ function CategoryCard({ title, summary }: {
 
 export function MarketAnalyticsPage() {
   const { bets } = useOutletContext<DashboardContext>()
-  const marketRows = calculateMarketBreakdown(bets).filter((row) => row.market && row.totalWagers > 0)
+  const allMarketRows = calculateMarketBreakdown(bets).filter((row) => row.totalWagers > 0)
+  const marketRows = allMarketRows.filter((row) => row.market)
   const marketDirections = calculateMarketDirectionBreakdown(bets)
   const directions = calculateDirectionBreakdown(bets)
   const singleStat = calculateSingleStatBreakdown(bets)
@@ -72,11 +73,11 @@ export function MarketAnalyticsPage() {
           <div className="dashboard-grid dashboard-grid--balanced">
             <section className="panel chart-panel">
               <div className="panel-heading"><div><h2>Profit by market</h2><p>Diverging net profit · settled bets</p></div></div>
-              <ProfitMetricChart data={marketRows.map((row) => ({ label: row.market ?? 'Unknown', value: row.netProfit }))} label="Net profit" height={330} />
+              <ProfitMetricChart data={marketRows.map((row) => ({ label: row.market ?? 'Unknown', value: row.netProfit }))} label="Net profit" height={330} showValues />
             </section>
             <section className="panel chart-panel">
               <div className="panel-heading"><div><h2>Wager distribution</h2><p>Share of wagers by market</p></div></div>
-              <WagerDistributionChart data={marketRows.map((row) => ({ label: row.market ?? 'Unknown', wagers: row.totalWagers }))} />
+              <WagerDistributionChart data={allMarketRows.map((row) => ({ label: row.market ?? 'Unknown', wagers: row.totalWagers }))} totalWagers={bets.length} />
             </section>
           </div>
 

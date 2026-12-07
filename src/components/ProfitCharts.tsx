@@ -29,7 +29,7 @@ export interface TimingProfitPoint extends ProfitPoint {
 }
 
 const gridColor = 'var(--border)'
-const axisColor = 'var(--text-muted)'
+const axisColor = 'var(--text-secondary)'
 
 export function CumulativeProfitChart({ data }: { data: ProfitPoint[] }) {
   return (
@@ -42,7 +42,7 @@ export function CumulativeProfitChart({ data }: { data: ProfitPoint[] }) {
           <YAxis tickFormatter={(value: number) => `${formatUnits(value)}u`} tick={{ fill: axisColor, fontSize: 10 }} axisLine={false} tickLine={false} width={54} />
           <ReferenceLine y={0} stroke="var(--text-faint)" strokeDasharray="4 4" />
           <Tooltip labelFormatter={(value) => formatChartDate(String(value))} formatter={(value) => [`${formatUnits(Number(value))}u`, 'Cumulative profit']} contentStyle={chartTooltipStyle()} />
-          <Area type="monotone" dataKey="profit" stroke="#2563EB" strokeWidth={2.5} fill="url(#overviewProfitFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
+          <Area type="linear" dataKey="profit" stroke="#2563EB" strokeWidth={2.5} fill="url(#overviewProfitFill)" activeDot={{ r: 5, strokeWidth: 0 }} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

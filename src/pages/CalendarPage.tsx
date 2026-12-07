@@ -42,6 +42,15 @@ export function CalendarPage() {
     index < firstWeekday ? null : index - firstWeekday + 1
   ))
   const selectedBets = selectedDate ? bets.filter((bet) => bet.date === selectedDate) : []
+  const [todayString] = useState(() => {
+    const today = new Date()
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  })
+
+  function showToday() {
+    setViewMonth(todayString.slice(0, 7))
+    setSelectedDate(todayString)
+  }
 
   function showPreviousMonth() {
     setViewMonth((current) => shiftMonth(current, -1))
@@ -69,6 +78,7 @@ export function CalendarPage() {
             <button type="button" className="icon-button calendar-nav" aria-label="Previous month" onClick={showPreviousMonth}><ChevronLeft size={18} /></button>
             <h2>{monthLabel(viewMonth)}</h2>
             <button type="button" className="icon-button calendar-nav" aria-label="Next month" onClick={showNextMonth}><ChevronRight size={18} /></button>
+            <button type="button" className="button button--secondary calendar-today" onClick={showToday}>Today</button>
           </div>
           <label className="month-picker"><span className="visually-hidden">Select month and year</span><input type="month" value={viewMonth} onChange={(event) => { setViewMonth(event.target.value); setSelectedDate('') }} /></label>
         </div>
@@ -87,7 +97,7 @@ export function CalendarPage() {
                 role="gridcell"
                 key={date}
                 aria-pressed={selectedDate === date}
-                className={`calendar-cell calendar-cell--${state}${selectedDate === date ? ' calendar-cell--selected' : ''}`}
+                className={`calendar-cell calendar-cell--${state}${selectedDate === date ? ' calendar-cell--selected' : ''}${date === todayString ? ' calendar-cell--today' : ''}`}
                 onClick={() => setSelectedDate(date)}
               >
                 <span className="calendar-cell__day">{day}</span>

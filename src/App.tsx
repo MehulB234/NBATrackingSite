@@ -13,6 +13,9 @@ import { TimingAnalyticsPage } from './pages/TimingAnalyticsPage'
 import { normalizeAliasKey } from './data/playerAliases'
 import type { PlayerAliasMap } from './data/playerAliases'
 import type { Bet } from './types/bet'
+import type { NewBet } from './types/bet'
+import type { BackupData } from './utils/dataManagement'
+import { calculateSeasonSummary } from './utils/analytics'
 import {
   getPersistenceError,
   loadBrowserAppData,
@@ -48,28 +51,64 @@ export default function App() {
   }, [bets, initialData.persistenceEnabled, initialData.persistenceError, playerAliases, theme])
 
   function addPlayerAlias(alias: string, canonicalName: string) {
-    const cleanAlias = alias.trim()
-    const cleanCanonicalName = canonicalName.trim()
-    if (!cleanAlias || !cleanCanonicalName) return
+    addPlayerAliases([{ alias, canonicalName }])
+  }
 
-    const nextAliases = {
-      ...Object.fromEntries(
-        Object.entries(playerAliases).filter(([existing]) => normalizeAliasKey(existing) !== normalizeAliasKey(cleanAlias)),
-      ),
-      [cleanAlias]: cleanCanonicalName,
+  function addPlayerAliases(mappings: Array<{ alias: string; canonicalName: string }>) {
+    const cleanMappings = mappings
+      .map(({ alias, canonicalName }) => ({ alias: alias.trim(), canonicalName: canonicalName.trim() }))
+      .filter(({ alias, canonicalName }) => alias && canonicalName)
+    if (!cleanMappings.length) return
+    const nextAliases: Record<string, string> = { ...playerAliases }
+    for (const { alias, canonicalName } of cleanMappings) {
+      for (const existing of Object.keys(nextAliases)) {
+        if (normalizeAliasKey(existing) === normalizeAliasKey(alias)) delete nextAliases[existing]
+      }
+      nextAliases[alias] = canonicalName
     }
     setPlayerAliases(nextAliases)
     setBets((current) => current.map((bet) => (
-      bet.market !== 'PARLAY' &&
-      bet.originalPlayerName &&
-      normalizeAliasKey(bet.originalPlayerName) === normalizeAliasKey(cleanAlias)
-        ? { ...bet, canonicalPlayerName: cleanCanonicalName }
+      bet.market !== 'PARLAY' && bet.originalPlayerName
+        ? cleanMappings.reduce((updated, mapping) => (
+          normalizeAliasKey(updated.originalPlayerName ?? '') === normalizeAliasKey(mapping.alias)
+            ? { ...updated, canonicalPlayerName: mapping.canonicalName }
+            : updated
+        ), bet)
         : bet
     )))
   }
 
   function addBet(bet: Bet) {
     setBets((current) => [bet, ...current])
+  }
+
+  function addBets(newBets: Bet[]) {
+    setBets((current) => {
+      const next = [...newBets, ...current]
+      calculateSeasonSummary(next)
+      return next
+    })
+  }
+
+  function updateBet(id: string, wager: NewBet) {
+    setBets((current) => {
+      const next = current.map((bet) => bet.id === id ? { ...wager, id } : bet)
+      if (!next.some((bet) => bet.id === id)) throw new Error(`Cannot update missing wager ${id}.`)
+      calculateSeasonSummary(next)
+      return next
+    })
+  }
+
+  function deleteBets(ids: readonly string[]) {
+    const toDelete = new Set(ids)
+    setBets((current) => current.filter((bet) => !toDelete.has(bet.id)))
+  }
+
+  function restoreData(data: BackupData) {
+    calculateSeasonSummary(data.bets)
+    setBets(data.bets)
+    setPlayerAliases(data.playerAliases)
+    setTheme(data.theme)
   }
 
   return (
@@ -83,7 +122,12 @@ export default function App() {
             onThemeChange={setTheme}
             persistenceError={persistenceError}
             onAddBet={addBet}
+            onAddBets={addBets}
+            onUpdateBet={updateBet}
+            onDeleteBets={deleteBets}
+            onRestoreData={restoreData}
             onAddPlayerAlias={addPlayerAlias}
+            onAddPlayerAliases={addPlayerAliases}
           />
         }>
           <Route index element={<OverviewPage />} />

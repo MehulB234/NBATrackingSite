@@ -6,9 +6,10 @@ export interface MarketDistributionPoint {
   wagers: number
 }
 
-export function WagerDistributionChart({ data }: { data: MarketDistributionPoint[] }) {
+export function WagerDistributionChart({ data, totalWagers }: { data: MarketDistributionPoint[]; totalWagers: number }) {
   return (
-    <div className="chart-frame chart-frame--donut" role="img" aria-label="Wager distribution by statistical market">
+    <div className="chart-frame chart-frame--donut" role="img" aria-label={`Wager distribution by market, ${totalWagers} total wagers`}>
+      <div className="donut-total" aria-hidden="true"><strong>{totalWagers}</strong><span>Wagers</span></div>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie data={data} dataKey="wagers" nameKey="label" innerRadius="57%" outerRadius="82%" paddingAngle={2} stroke="none">

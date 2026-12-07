@@ -12,15 +12,16 @@ import {
   formatUnits,
   getUnresolvedPlayerAliases,
 } from '../utils/analytics'
-import { resolvePlayerAlias } from '../data/playerAliases'
+import { normalizeAliasKey, resolvePlayerAlias } from '../data/playerAliases'
 
 const ProfitMetricChart = lazy(() => import('../components/ProfitMetricChart').then((module) => ({ default: module.ProfitMetricChart })))
 
 type PlayerSort = 'name' | 'wagers' | 'record' | 'winRate' | 'profit' | 'roi'
 
 export function PlayerAnalyticsPage() {
-  const { bets, playerAliases, onAddPlayerAlias } = useOutletContext<DashboardContext>()
+  const { bets, playerAliases, onAddPlayerAliases } = useOutletContext<DashboardContext>()
   const [canonicalNames, setCanonicalNames] = useState<Record<string, string>>({})
+  const [selectedAliases, setSelectedAliases] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [minimumWagers, setMinimumWagers] = useState(1)
   const [sortKey, setSortKey] = useState<PlayerSort>('profit')
@@ -61,12 +62,15 @@ export function PlayerAnalyticsPage() {
     .filter((row) => row.market && row.totalWagers > 0)
   const playerHistory = selectedBets.toSorted((left, right) => right.date.localeCompare(left.date))
 
-  function resolveAlias(event: FormEvent<HTMLFormElement>, alias: string) {
+  function resolveSelectedAliases(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const canonicalName = canonicalNames[alias]?.trim()
-    if (!canonicalName) return
-    onAddPlayerAlias(alias, canonicalName)
-    setCanonicalNames((current) => ({ ...current, [alias]: '' }))
+    const mappings = unresolved
+      .filter(({ originalName }) => selectedAliases.includes(originalName))
+      .map(({ originalName }) => ({ alias: originalName, canonicalName: canonicalNames[originalName]?.trim() ?? '' }))
+    if (!mappings.length || mappings.some(({ canonicalName }) => !canonicalName)) return
+    onAddPlayerAliases(mappings)
+    setCanonicalNames((current) => Object.fromEntries(Object.entries(current).filter(([alias]) => !selectedAliases.includes(alias))))
+    setSelectedAliases([])
   }
 
   function sortBy(key: PlayerSort) {
@@ -175,21 +179,31 @@ export function PlayerAnalyticsPage() {
           {unresolved.length > 0 && (
             <details className="panel unresolved-panel">
               <summary><span><strong>Unresolved player aliases</strong><small>{unresolved.length} names need verified identities. No identity is guessed.</small></span><span className="tag tag--amber">Manage</span></summary>
-              <div className="alias-review-list">
-                {unresolved.map(({ originalName, wagerCount }) => (
-                  <form className="alias-review-row" key={originalName} onSubmit={(event) => resolveAlias(event, originalName)}>
-                    <div><strong>{originalName}</strong><span>{wagerCount} wager{wagerCount === 1 ? '' : 's'} awaiting review</span></div>
-                    <input
-                      aria-label={`Canonical name for ${originalName}`}
-                      value={canonicalNames[originalName] ?? ''}
-                      onChange={(event) => setCanonicalNames((current) => ({ ...current, [originalName]: event.target.value }))}
-                      placeholder="Verified canonical name"
-                      required
-                    />
-                    <button className="button button--secondary" type="submit">Resolve</button>
-                  </form>
-                ))}
-              </div>
+              <form className="alias-review-form" onSubmit={resolveSelectedAliases}>
+                <div className="alias-review-toolbar">
+                  <label className="filter-check"><input type="checkbox" checked={selectedAliases.length === unresolved.length} onChange={(event) => setSelectedAliases(event.target.checked ? unresolved.map(({ originalName }) => originalName) : [])} /> Select all names</label>
+                  <span>{selectedAliases.length} selected</span>
+                </div>
+                <div className="alias-review-list">
+                  {unresolved.map(({ originalName, wagerCount }) => {
+                    const affected = bets.filter((bet) => bet.originalPlayerName && normalizeAliasKey(bet.originalPlayerName) === normalizeAliasKey(originalName) && bet.market !== 'PARLAY')
+                    return (
+                      <div className="alias-review-row" key={originalName}>
+                        <label className="filter-check"><input type="checkbox" checked={selectedAliases.includes(originalName)} onChange={(event) => setSelectedAliases((current) => event.target.checked ? [...current, originalName] : current.filter((alias) => alias !== originalName))} /><span><strong>{originalName}</strong><small>{wagerCount} wager{wagerCount === 1 ? '' : 's'} awaiting review</small></span></label>
+                        <input
+                          aria-label={`Canonical name for ${originalName}`}
+                          value={canonicalNames[originalName] ?? ''}
+                          onChange={(event) => setCanonicalNames((current) => ({ ...current, [originalName]: event.target.value }))}
+                          placeholder="Verified canonical name"
+                        />
+                        <details className="alias-affected-details"><summary>Review affected wagers</summary><ul>{affected.map((bet) => <li key={bet.id}>{bet.date} · {bet.originalPick}</li>)}</ul></details>
+                      </div>
+                    )
+                  })}
+                </div>
+                {selectedAliases.length > 0 && <div className="alias-resolution-preview"><strong>Before applying</strong>{selectedAliases.map((alias) => <span key={alias}>{alias} → {canonicalNames[alias]?.trim() || 'Enter verified name'} · {unresolved.find((item) => item.originalName === alias)?.wagerCount ?? 0} wagers</span>)}</div>}
+                <button className="button button--primary" type="submit" disabled={!selectedAliases.length || selectedAliases.some((alias) => !canonicalNames[alias]?.trim())}>Apply selected mappings</button>
+              </form>
             </details>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatPercentage, formatUnits } from '../utils/analytics'
 import { chartTooltipStyle } from './chartUtils'
 
@@ -7,7 +7,7 @@ export interface ChartMetric {
   value: number
 }
 
-const axisColor = 'var(--text-muted)'
+const axisColor = 'var(--text-secondary)'
 
 export function ProfitMetricChart({
   data,
@@ -15,12 +15,14 @@ export function ProfitMetricChart({
   horizontal = true,
   height = 270,
   label = 'Net profit',
+  showValues = false,
 }: {
   data: ChartMetric[]
   format?: 'units' | 'percentage' | 'count'
   horizontal?: boolean
   height?: number
   label?: string
+  showValues?: boolean
 }) {
   const axisFormat = (value: number) => format === 'percentage'
     ? formatPercentage(value)
@@ -45,6 +47,7 @@ export function ProfitMetricChart({
           )}
           <Tooltip formatter={(value) => [axisFormat(Number(value)), label]} contentStyle={chartTooltipStyle()} />
           <Bar dataKey="value" name={label} radius={horizontal ? [0, 5, 5, 0] : [5, 5, 0, 0]} maxBarSize={25}>
+            {showValues && <LabelList dataKey="value" position={horizontal ? 'right' : 'top'} formatter={(value) => axisFormat(Number(value))} fill="var(--text-secondary)" fontSize={10} />}
             {data.map((point, index) => (
               <Cell
                 key={`${point.label}-${index}`}
