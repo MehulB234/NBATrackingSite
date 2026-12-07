@@ -6,14 +6,13 @@ import { EmptyState } from '../components/EmptyState'
 import { MetricCard } from '../components/MetricCard'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
-import { calculateBetSummary, getCumulativeProfitSeries } from '../utils/analytics'
+import { calculateSeasonSummary, formatPercentage, formatUnits, getCumulativeProfitSeries } from '../utils/analytics'
 
 const PerformanceChart = lazy(() => import('../components/PerformanceChart'))
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
 export function OverviewPage() {
   const { bets } = useOutletContext<DashboardContext>()
-  const summary = calculateBetSummary(bets)
+  const summary = calculateSeasonSummary(bets)
   const hasBets = bets.length > 0
   const hasSettledBets = summary.settledBets > 0
   const profitSeries = getCumulativeProfitSeries(bets)
@@ -33,28 +32,30 @@ export function OverviewPage() {
       <div className="metric-grid">
         <MetricCard
           label="Net profit"
-          value={hasSettledBets ? currency.format(summary.netProfit) : '—'}
-          detail={hasSettledBets ? 'From settled bets' : hasBets ? 'No settled bets yet' : 'Waiting for your first bet'}
+          value={hasSettledBets ? `${formatUnits(summary.netProfit)}u` : '—'}
+          detail={hasSettledBets ? `${summary.totalBets} bets tracked · includes lotto` : hasBets ? 'No settled bets yet' : 'Waiting for your first bet'}
           tone={profitTone}
           icon={summary.netProfit >= 0 ? <ArrowUpRight size={17} /> : <ArrowDownLeft size={17} />}
         />
         <MetricCard
           label="Return on investment"
-          value={summary.settledBets > 0 ? `${summary.roi.toFixed(1)}%` : '—'}
-          detail={summary.settledBets > 0 ? 'Based on settled stake' : 'Calculated from settled bets'}
+          value={summary.settledBets > 0 ? formatPercentage(summary.roi) : '—'}
+          detail={summary.settledBets > 0 ? 'Pushes excluded from ROI stake' : 'Calculated from settled bets'}
           tone={summary.roi >= 0 ? 'positive' : 'negative'}
           icon={<Percent size={17} />}
         />
         <MetricCard
-          label="Bets tracked"
-          value={hasBets ? summary.totalBets.toLocaleString() : '—'}
-          detail={hasBets ? `${summary.settledBets} settled` : 'No bets tracked yet'}
+          label="Units wagered"
+          value={hasSettledBets ? `${formatUnits(summary.unitsWagered)}u` : '—'}
+          detail={hasSettledBets ? `${summary.settledBets} settled · includes pushes` : 'No settled stake yet'}
           icon={<Ticket size={17} />}
         />
         <MetricCard
-          label="Win rate"
-          value={summary.settledBets > 0 ? `${summary.winRate.toFixed(1)}%` : '—'}
-          detail={summary.settledBets > 0 ? `${summary.wins} wins · ${summary.losses} losses` : 'Excludes pushes'}
+          label="Official win rate"
+          value={summary.official.wins + summary.official.losses > 0 ? formatPercentage(summary.official.winRate) : '—'}
+          detail={summary.official.wins + summary.official.losses > 0
+            ? `${summary.official.wins}–${summary.official.losses} · lotto excluded`
+            : 'Excludes pushes and lotto'}
           icon={<CircleDollarSign size={17} />}
         />
       </div>
@@ -66,7 +67,7 @@ export function OverviewPage() {
               <h2>Performance</h2>
               <p>Your results over time</p>
             </div>
-            <span className="period-pill">This season</span>
+            <span className="period-pill">Max drawdown {formatUnits(summary.maxDrawdown)}u</span>
           </div>
           {hasSettledBets ? (
             <Suspense fallback={<div className="performance-chart" aria-label="Loading performance chart" />}>
@@ -90,15 +91,24 @@ export function OverviewPage() {
             <Link to="/history" className="text-link">View all</Link>
           </div>
           {hasBets ? (
-            <div className="recent-list">
+            <>
+              <div className="recent-list">
               {bets.slice(0, 4).map((bet) => (
                 <div className="recent-bet" key={bet.id}>
                   <div className="recent-bet__icon"><Ticket size={16} /></div>
-                  <div className="recent-bet__details"><strong>{bet.selection}</strong><span>{bet.game} · {bet.market}</span></div>
-                  <div className="recent-bet__stake">${bet.stake.toFixed(2)}</div>
+                  <div className="recent-bet__details"><strong>{bet.originalPick}</strong><span>{bet.playerName} · {bet.market}</span></div>
+                  <div className="recent-bet__stake">{formatUnits(bet.stakeUnits)}u</div>
                 </div>
               ))}
-            </div>
+              </div>
+              {summary.lotto.totalBets > 0 && (
+                <div className="lotto-summary">
+                  <span>Lotto performance</span>
+                  <strong>{formatUnits(summary.lotto.netProfit)}u</strong>
+                  <span>{summary.lotto.wins}–{summary.lotto.losses} · separate from official record</span>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState
               title="Your bet log is clear"

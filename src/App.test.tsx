@@ -7,6 +7,7 @@ describe('dashboard application', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { name: 'Your season, at a glance.' })).toBeTruthy()
-    expect(screen.getByText('No bets tracked yet')).toBeTruthy()
+    expect(screen.getByText('Waiting for your first bet')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'No performance data yet' })).toBeTruthy()
   })
 })

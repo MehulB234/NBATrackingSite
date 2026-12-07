@@ -152,6 +152,21 @@ a { color: inherit; }
 .result-pill--win { color: #73d6a0; background: rgba(44, 115, 73, .15); }
 .result-pill--loss { color: #e78b8b; background: rgba(133, 55, 55, .15); }
 .result-pill--push { color: #9eaaa4; background: rgba(91, 103, 96, .16); }
+.hook-loss-badge { margin-left: 5px; padding: 3px 5px; color: #e7a1a1; font-size: 8px; background: rgba(133, 55, 55, .15); border-radius: 4px; }
+.analytics-stack { display: grid; gap: 14px; }
+.lotto-performance { padding: 18px; }
+.lotto-performance__metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.lotto-performance__metrics > div { display: grid; gap: 7px; padding: 13px; background: #151a18; border: 1px solid #252d29; border-radius: 7px; }
+.lotto-performance__metrics span { color: #7d8982; font-size: 9px; }
+.lotto-performance__metrics strong { color: #dce5df; font-size: 15px; font-weight: 560; }
+.lotto-summary { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin-top: 10px; padding: 10px 0 0; border-top: 1px solid #252b29; }
+.lotto-summary > span:first-child { color: #aab4af; font-size: 9px; }
+.lotto-summary strong { color: #86dbaa; font-size: 10px; font-weight: 600; }
+.lotto-summary > span:last-child { grid-column: 1 / -1; color: #737e79; font-size: 8px; }
+.hook-loss-control { display: flex; align-items: center; gap: 8px; color: #bac4be; font-size: 9px; }
+.hook-loss-control input { accent-color: #69c892; }
+.hook-loss-control input:disabled { cursor: not-allowed; }
+.hook-loss-control small { color: #737d78; font-size: 8px; }
 
 .add-bet-layout { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(225px, .75fr); align-items: start; gap: 15px; }
 .form-panel { padding: 20px; }
@@ -263,6 +278,7 @@ a { color: inherit; }
   .form-actions { align-items: flex-start; flex-direction: column; }
   .form-actions .button { width: 100%; }
   .panel { padding: 15px; }
+  .lotto-performance__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .table-scroll { margin-inline: -15px; }
   .bet-table th:first-child, .bet-table td:first-child { padding-left: 15px; }
 }

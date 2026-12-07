@@ -1,9 +1,9 @@
-import { useOutletContext } from 'react-router-dom'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
+import { formatUnits } from '../utils/analytics'
 
 const resultLabels = { pending: 'Pending', win: 'Win', loss: 'Loss', push: 'Push' }
 
@@ -25,15 +25,30 @@ export function BetHistoryPage() {
         {bets.length === 0 ? <EmptyState title="No bets in your history" /> : (
           <div className="table-scroll">
             <table className="bet-table">
-              <thead><tr><th>Date</th><th>Matchup</th><th>Market</th><th>Selection</th><th>Odds</th><th>Stake</th><th>Result</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Date</th><th>Player</th><th>Original pick</th><th>Market</th>
+                  <th>Direction</th><th>Line</th><th>Odds</th><th>Stake (u)</th>
+                  <th>Classification</th><th>Result</th><th>Sportsbook</th>
+                </tr>
+              </thead>
               <tbody>
                 {bets.map((bet) => (
                   <tr key={bet.id}>
-                    <td>{new Date(`${bet.placedAt}T12:00:00`).toLocaleDateString()}</td>
-                    <td>{bet.game}</td><td>{bet.market}</td><td>{bet.selection}</td>
+                    <td>{new Date(`${bet.date}T12:00:00`).toLocaleDateString()}</td>
+                    <td>{bet.playerName}</td>
+                    <td>{bet.originalPick}</td>
+                    <td>{bet.market}</td>
+                    <td>{bet.direction === 'not_applicable' ? '—' : bet.direction}</td>
+                    <td>{bet.line === null ? '—' : bet.line}</td>
                     <td>{bet.oddsAmerican > 0 ? `+${bet.oddsAmerican}` : bet.oddsAmerican}</td>
-                    <td>${bet.stake.toFixed(2)}</td>
-                    <td><span className={`result-pill result-pill--${bet.result}`}>{resultLabels[bet.result]}</span></td>
+                    <td>{formatUnits(bet.stakeUnits)}u</td>
+                    <td>{bet.classification}</td>
+                    <td>
+                      <span className={`result-pill result-pill--${bet.result}`}>{resultLabels[bet.result]}</span>
+                      {bet.isHookLoss && <span className="hook-loss-badge">Hook</span>}
+                    </td>
+                    <td>{bet.sportsbook ?? '—'}</td>
                   </tr>
                 ))}
               </tbody>

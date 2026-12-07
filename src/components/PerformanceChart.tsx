@@ -1,12 +1,10 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ProfitPoint } from '../utils/analytics'
+import { formatUnits } from '../utils/analytics'
 
 interface PerformanceChartProps {
   data: ProfitPoint[]
 }
-
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const compactCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact' })
 
 export default function PerformanceChart({ data }: PerformanceChartProps) {
   return (
@@ -29,7 +27,7 @@ export default function PerformanceChart({ data }: PerformanceChartProps) {
             minTickGap={24}
           />
           <YAxis
-            tickFormatter={(value: number) => compactCurrency.format(value)}
+            tickFormatter={(value: number) => `${formatUnits(value)}u`}
             tick={{ fill: '#78827d', fontSize: 9 }}
             axisLine={false}
             tickLine={false}
@@ -37,7 +35,7 @@ export default function PerformanceChart({ data }: PerformanceChartProps) {
           />
           <Tooltip
             labelFormatter={(value) => new Date(`${value}T12:00:00`).toLocaleDateString()}
-            formatter={(value) => [currency.format(Number(value)), 'Net profit']}
+            formatter={(value) => [`${formatUnits(Number(value))}u`, 'Cumulative profit']}
             contentStyle={{ color: '#e8ebee', background: '#171c1a', border: '1px solid #303a35', borderRadius: 7, fontSize: 10 }}
             itemStyle={{ color: '#79dbae' }}
             labelStyle={{ color: '#aab4af', marginBottom: 4 }}
