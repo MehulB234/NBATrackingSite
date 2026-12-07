@@ -99,7 +99,7 @@ export function PublicDashboardLayout({
       <aside className={`sidebar${mobileOpen ? ' sidebar--open' : ''}`}>
         <div className="brand">
           <div className="brand__mark"><Activity size={19} strokeWidth={2.2} /></div>
-          <span className="brand__name">courtside<span>IQ</span></span>
+          <span className="brand__name">Mehul 26/27 NBA Tracker</span>
           <button type="button" className="icon-button sidebar__close" aria-label="Close navigation" onClick={() => setMobileOpen(false)}><X size={18} /></button>
         </div>
         <div className="season-select"><span className="season-select__dot" /><span>2026–27 Season</span><span className="season-select__tag">NBA</span></div>
@@ -119,8 +119,8 @@ export function PublicDashboardLayout({
             <LogIn size={16} aria-hidden="true" /><span>Admin Login</span>
           </Link>
           <div className="sidebar-profile">
-            <div className="avatar">CI</div>
-            <div className="sidebar-profile__details"><strong>Courtside IQ</strong><span>Public dashboard</span></div>
+            <div className="avatar">M</div>
+            <div className="sidebar-profile__details"><strong>Mehul 26/27 NBA Tracker</strong><span>Public dashboard</span></div>
           </div>
         </div>
         <button type="button" className="collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => setCollapsed((value) => !value)}><ChevronLeft size={16} /></button>
@@ -130,7 +130,7 @@ export function PublicDashboardLayout({
         <header className="topbar">
           <div className="topbar__left">
             <button type="button" className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={20} /></button>
-            <div className="breadcrumbs"><span>Courtside IQ</span><span className="breadcrumbs__slash">/</span><strong>{title}</strong></div>
+            <div className="breadcrumbs"><span className="breadcrumbs__brand">Mehul 26/27 NBA Tracker</span><span className="breadcrumbs__slash">/</span><strong>{title}</strong></div>
           </div>
           <div className="topbar__right">
             <span className="topbar-season">NBA 2026–27</span>
@@ -151,7 +151,7 @@ export function PublicDashboardLayout({
               : <Outlet context={pageContext} />}
         </div>
         <footer className="app-footer">
-          <span>Courtside IQ <span className="footer-dot">·</span> NBA 2026–27</span>
+          <span>Mehul 26/27 NBA Tracker <span className="footer-dot">·</span> NBA 2026–27</span>
           <span>{updatedAt ? `Public data updated ${new Date(updatedAt).toLocaleTimeString()}` : 'Public read-only analytics'}</span>
         </footer>
       </main>

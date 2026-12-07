@@ -221,7 +221,7 @@ export function createSupabaseRepository(client: SupabaseClient) {
     if (error) {
       throw new AdministratorAuthorizationError(`Administrator access could not be verified: ${error.message}`)
     }
-    if (data !== true) throw new AdministratorAuthorizationError('This account is not authorized to manage Courtside IQ data.')
+    if (data !== true) throw new AdministratorAuthorizationError('This account is not authorized to manage Mehul 26/27 NBA Tracker data.')
   }
 
   async function loadBets(userId: string): Promise<Bet[]> {

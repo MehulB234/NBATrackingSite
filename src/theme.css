@@ -86,7 +86,7 @@ button { color: inherit; }
   border-radius: 10px;
   box-shadow: 0 5px 12px rgba(37,99,235,.28);
 }
-.brand__name { color: #fff; font-size: 16px; letter-spacing: -.55px; }
+.brand__name { color: #fff; font-size: clamp(10px, .75vw, 12px); letter-spacing: -.3px; }
 .brand__name span { color: #93c5fd; }
 .icon-button { color: #71819d; border-radius: 9px; }
 .icon-button:hover { color: var(--text-primary); background: var(--card-subtle); }
@@ -516,9 +516,12 @@ button { color: inherit; }
 @media (max-width: 760px) {
   .sidebar { width: 260px; background: #14213d; }
   .sidebar--open { transform: translateX(0); }
+  .brand { gap: 7px; padding-inline: 4px; }
+  .brand .sidebar__close { flex: 0 0 30px; width: 30px; margin-left: 0; }
   .main-panel, .app-shell--collapsed .main-panel { margin-left: 0; }
   .app-shell--collapsed .sidebar { width: 260px; }
   .topbar { height: 58px; padding-inline: 15px; }
+  .breadcrumbs__brand, .breadcrumbs__brand + .breadcrumbs__slash { display: none; }
   .topbar__left, .topbar__right { gap: 8px; }
   .topbar-season { display: none; }
   .live-status { font-size: 9px; }

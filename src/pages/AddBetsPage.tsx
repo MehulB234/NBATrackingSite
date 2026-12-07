@@ -19,13 +19,13 @@ export function AddBetsPage() {
   async function addManualWager(wager: NewBet) {
     await onAddBet(wager)
     setFormKey((key) => key + 1)
-    setSaved('Wager saved to your Courtside IQ account.')
+    setSaved('Wager saved to your Mehul 26/27 NBA Tracker account.')
     window.setTimeout(() => setSaved(''), 3500)
   }
 
   async function addBulkWagers(wagers: NewBet[]) {
     await onAddBets(wagers)
-    setSaved(`${wagers.length} wagers saved to your Courtside IQ account.`)
+    setSaved(`${wagers.length} wagers saved to your Mehul 26/27 NBA Tracker account.`)
     window.setTimeout(() => setSaved(''), 3500)
   }
 

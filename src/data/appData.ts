@@ -133,7 +133,7 @@ export function loadAppData(storage: Storage): AppData {
 
     const parsed: unknown = JSON.parse(raw)
     if (!isStoredAppData(parsed)) {
-      throw new Error('Saved Courtside IQ data has an unsupported format.')
+      throw new Error('Saved Mehul 26/27 NBA Tracker data has an unsupported format.')
     }
     calculateSeasonSummary(parsed.bets)
     const playerAliases = mergePlayerAliases(parsed.playerAliases)

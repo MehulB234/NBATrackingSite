@@ -7,8 +7,8 @@ const AuthenticatedDashboard = lazy(() => import('./components/AuthenticatedDash
 const PublicDashboard = lazy(() => import('./components/PublicDashboard').then(({ PublicDashboard: Component }) => ({ default: Component })))
 const LoginPage = lazy(() => import('./pages/LoginPage').then(({ LoginPage: Component }) => ({ default: Component })))
 
-function AuthenticationLoading({ title = 'Loading Courtside IQ' }: { title?: string }) {
-  return <main className="cloud-gate" role="status"><div className="cloud-spinner" /><h1>{title}</h1><p>Preparing the requested Courtside IQ view.</p></main>
+function AuthenticationLoading({ title = 'Loading Mehul 26/27 NBA Tracker' }: { title?: string }) {
+  return <main className="cloud-gate" role="status"><div className="cloud-spinner" /><h1>{title}</h1><p>Preparing your requested view.</p></main>
 }
 
 export function AuthenticationGate() {
@@ -67,7 +67,7 @@ export function AuthenticationGate() {
     return (
       <main className="cloud-gate">
         <span className="eyebrow">Administrator access unavailable</span>
-        <h1>Courtside IQ could not verify access</h1>
+        <h1>Mehul 26/27 NBA Tracker could not verify access</h1>
         <p role="alert">{error ?? 'Supabase is not configured.'}</p>
         <button type="button" className="button button--primary" onClick={retry}>Retry connection</button>
       </main>

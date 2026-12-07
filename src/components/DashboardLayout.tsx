@@ -152,7 +152,7 @@ export function DashboardLayout({
       <aside className={`sidebar${mobileOpen ? ' sidebar--open' : ''}`}>
         <div className="brand">
           <div className="brand__mark"><Activity size={19} strokeWidth={2.2} /></div>
-          <span className="brand__name">courtside<span>IQ</span></span>
+          <span className="brand__name">Mehul 26/27 NBA Tracker</span>
           <button
             type="button"
             className="icon-button sidebar__close"
@@ -216,7 +216,7 @@ export function DashboardLayout({
             <div className="avatar">AD</div>
             <div className="sidebar-profile__details">
               <strong>Administrator</strong>
-              <span>Courtside IQ workspace</span>
+              <span>Mehul 26/27 NBA Tracker workspace</span>
             </div>
             <Command className="profile-command" size={14} aria-hidden="true" />
           </div>
@@ -254,7 +254,7 @@ export function DashboardLayout({
             <button type="button" className="topbar-action" onClick={() => void onRefresh()} aria-label="Refresh cloud data">Refresh</button>
             <button type="button" className="topbar-action" onClick={onSignOut}>Sign out</button>
             <div className="topbar-divider" />
-            <div className="topbar-avatar" aria-label="Courtside IQ">CI</div>
+            <div className="topbar-avatar" aria-label="Mehul 26/27 NBA Tracker">M</div>
           </div>
         </header>
         {syncError && <div className="storage-warning" role="alert">{syncError}</div>}
@@ -280,7 +280,7 @@ export function DashboardLayout({
           } satisfies DashboardContext} />
         </div>
         <footer className="app-footer">
-          <span>Courtside IQ <span className="footer-dot">·</span> NBA 2026–27</span>
+          <span>Mehul 26/27 NBA Tracker <span className="footer-dot">·</span> NBA 2026–27</span>
           <span>Analytics built for your game.</span>
         </footer>
       </main>

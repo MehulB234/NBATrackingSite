@@ -27,15 +27,15 @@ export function LoginPage() {
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <div className="auth-brand"><span><Activity size={21} /></span><strong>Courtside <em>IQ</em></strong></div>
+        <div className="auth-brand"><span><Activity size={21} /></span><strong>Mehul 26/27 NBA Tracker</strong></div>
         <div className="auth-heading">
           <span className="eyebrow">Exclusive administrator access</span>
           <h1>Administrator sign in</h1>
           <p>Public analytics remain available without an account.</p>
         </div>
         {sessionExpired && <div className="auth-notice" role="status">Your session expired. Sign in again to continue.</div>}
-        {session && (adminAuthorization === 'checking' || adminAuthorization === 'unknown') && <div className="auth-notice" role="status">Verifying administrator privileges with Courtside IQ.</div>}
-        {session && adminAuthorization === 'denied' && <div className="auth-error" role="alert">This account is authenticated but is not authorized to administer Courtside IQ.</div>}
+        {session && (adminAuthorization === 'checking' || adminAuthorization === 'unknown') && <div className="auth-notice" role="status">Verifying administrator privileges for Mehul 26/27 NBA Tracker.</div>}
+        {session && adminAuthorization === 'denied' && <div className="auth-error" role="alert">This account is authenticated but is not authorized to administer Mehul 26/27 NBA Tracker.</div>}
         {session && adminAuthorization === 'error' && <div className="auth-error" role="alert">Administrator authorization could not be confirmed: {adminAuthorizationError ?? 'Please try again later.'}</div>}
         {(error || authError) && <div className="auth-error" role="alert">{error || authError}</div>}
         {!session && <form className="auth-form" onSubmit={(event) => void submit(event)}>

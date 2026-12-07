@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent } from 'react'
-import { AlertTriangle, CheckCircle2, CloudUpload, FileUp, LogOut, ShieldCheck } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, CloudUpload, FileUp, LogOut, ShieldCheck } from 'lucide-react'
 import { calculateSeasonSummary, formatPercentage, formatUnits } from '../utils/analytics'
 import type { BackupData } from '../utils/dataManagement'
 import type { CloudWorkspace } from '../data/supabaseRepository'
@@ -68,14 +68,14 @@ export function MigrationPage({
   return (
     <main className="migration-page">
       <header className="migration-header">
-        <div className="migration-brand"><span className="migration-brand__mark">CI</span><strong>Courtside IQ</strong></div>
+        <div className="migration-brand"><span className="migration-brand__mark"><Activity size={17} /></span><strong>Mehul 26/27 NBA Tracker</strong></div>
         <button type="button" className="button button--secondary" onClick={onSignOut}><LogOut size={15} /> Sign out</button>
       </header>
       <section className="migration-card panel">
         <div className="migration-icon"><ShieldCheck size={23} /></div>
         <span className="eyebrow">One-time secure setup</span>
         <h1>Review your existing wagers</h1>
-        <p className="migration-intro">Choose the browser data or a verified JSON backup to copy into your private Courtside IQ account. Nothing uploads until you confirm.</p>
+        <p className="migration-intro">Choose the browser data or a verified JSON backup to copy into your private Mehul 26/27 NBA Tracker account. Nothing uploads until you confirm.</p>
 
         <label className="button button--secondary migration-file">
           <FileUp size={16} /> Choose JSON backup

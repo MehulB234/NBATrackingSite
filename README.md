@@ -1,6 +1,6 @@
-# Courtside IQ
+# Mehul 26/27 NBA Tracker
 
-Courtside IQ is a public, read-only NBA betting analytics site with an exclusive administrator workspace. React, Vite, TypeScript, Recharts, and Supabase power the dashboard. Analytics are calculated from authorized Supabase wager data; the application does not create sample or production wagers.
+Mehul 26/27 NBA Tracker is a public, read-only NBA betting analytics site with an exclusive administrator workspace. React, Vite, TypeScript, Recharts, and Supabase power the dashboard. Analytics are calculated from authorized Supabase wager data; the application does not create sample or production wagers.
 
 ## Local development
 

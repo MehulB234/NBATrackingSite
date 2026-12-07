@@ -88,7 +88,7 @@ export function makeBackup(
 export function validateBackup(value: unknown): BackupValidation {
   const errors: string[] = []
   if (!isRecord(value) || value.backupVersion !== 1 || !isRecord(value.appData) || value.appData.version !== 1) {
-    return { data: null, errors: ['This is not a supported Courtside IQ backup.'] }
+    return { data: null, errors: ['This is not a supported Mehul 26/27 NBA Tracker backup.'] }
   }
 
   const appData = value.appData
