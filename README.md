@@ -104,6 +104,16 @@ PUBLIC_VERIFY_ENV_FILE=.env.public-check npm run verify:public-api
 
 The script does not print tokens, IDs, or wager contents. It does not test writes.
 
+### Interactive staging verifier
+
+For the configured staging project and test accounts, run this from a terminal attached to the repository:
+
+```sh
+npm run verify:public-api:staging
+```
+
+It prompts separately for both passwords with terminal echo disabled, authenticates the two configured staging accounts, and keeps access tokens in memory only. It never reads or changes `.env.local`, writes a credential file, or targets any host other than the configured staging Supabase project. In addition to the checks above, it requires the administrator RPC to return `true` for the administrator and `false` for the visitor, and confirms that the visitor can use the public wager RPC. Its HTTP requests are limited to authentication, read-only RPC calls, and GET requests; no wager or preference mutation is sent. Run it interactively; piped input is rejected.
+
 ### SQL policy and mutation checks
 
 Use [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql) **only on staging**, following the exact SQL Editor procedure above. It requires the seeded admin wager, alias, preference, and pending wager, plus a separate test user with no rows in the private tables. It starts a transaction, creates only temporary fixture copies, tests anonymous reads and mutations, unauthorized reads/inserts/updates/deletes, administrator reads and writes, the public field allowlist, and pending-wager visibility, then ends with `ROLLBACK`. If any assertion fails, stop and explicitly roll back before closing the session.
