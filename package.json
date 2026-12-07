@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run check:privacy",
     "lint": "oxlint",
     "preview": "vite preview",
+    "check:privacy": "node scripts/check-production-privacy.mjs",
+    "verify:rls": "node scripts/verify-supabase-rls.mjs",
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

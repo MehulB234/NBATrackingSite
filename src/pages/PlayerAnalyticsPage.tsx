@@ -27,6 +27,7 @@ export function PlayerAnalyticsPage() {
   const [sortKey, setSortKey] = useState<PlayerSort>('profit')
   const [descending, setDescending] = useState(true)
   const [selectedName, setSelectedName] = useState('')
+  const [aliasError, setAliasError] = useState('')
   const players = calculatePlayerBreakdown(bets, playerAliases)
   const unresolved = getUnresolvedPlayerAliases(bets, playerAliases)
   const visiblePlayers = useMemo(() => {
@@ -62,13 +63,19 @@ export function PlayerAnalyticsPage() {
     .filter((row) => row.market && row.totalWagers > 0)
   const playerHistory = selectedBets.toSorted((left, right) => right.date.localeCompare(left.date))
 
-  function resolveSelectedAliases(event: FormEvent<HTMLFormElement>) {
+  async function resolveSelectedAliases(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const mappings = unresolved
       .filter(({ originalName }) => selectedAliases.includes(originalName))
       .map(({ originalName }) => ({ alias: originalName, canonicalName: canonicalNames[originalName]?.trim() ?? '' }))
     if (!mappings.length || mappings.some(({ canonicalName }) => !canonicalName)) return
-    onAddPlayerAliases(mappings)
+    setAliasError('')
+    try {
+      await onAddPlayerAliases(mappings)
+    } catch (caught) {
+      setAliasError(caught instanceof Error ? `Alias update failed: ${caught.message}` : 'Alias update was not confirmed.')
+      return
+    }
     setCanonicalNames((current) => Object.fromEntries(Object.entries(current).filter(([alias]) => !selectedAliases.includes(alias))))
     setSelectedAliases([])
   }
@@ -180,6 +187,7 @@ export function PlayerAnalyticsPage() {
             <details className="panel unresolved-panel">
               <summary><span><strong>Unresolved player aliases</strong><small>{unresolved.length} names need verified identities. No identity is guessed.</small></span><span className="tag tag--amber">Manage</span></summary>
               <form className="alias-review-form" onSubmit={resolveSelectedAliases}>
+                {aliasError && <p role="alert" className="validation-summary">{aliasError}</p>}
                 <div className="alias-review-toolbar">
                   <label className="filter-check"><input type="checkbox" checked={selectedAliases.length === unresolved.length} onChange={(event) => setSelectedAliases(event.target.checked ? unresolved.map(({ originalName }) => originalName) : [])} /> Select all names</label>
                   <span>{selectedAliases.length} selected</span>

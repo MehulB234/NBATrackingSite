@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucid
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
+import type { VersionedBetId } from '../data/supabaseRepository'
 import { WagerForm } from '../components/WagerForm'
 import { wagerToFormValue } from '../utils/wagerForm'
 import { betsToCsv, downloadTextFile } from '../utils/dataManagement'
@@ -153,26 +154,57 @@ export function BetHistoryPage() {
       : current.filter((selectedId) => selectedId !== id))
   }
 
-  function deleteOne(bet: Bet) {
+  async function deleteOne(bet: Bet) {
     if (!window.confirm(`Delete this wager from ${new Date(`${bet.date}T12:00:00`).toLocaleDateString()}? This cannot be undone.`)) return
-    onDeleteBets([bet.id])
-    setSelectedIds((current) => current.filter((id) => id !== bet.id))
-    setActionMessage('Wager deleted.')
+    if (!bet.updatedAt) {
+      setActionMessage('Delete unavailable: refresh the wager list to load its cloud version.')
+      return
+    }
+    try {
+      await onDeleteBets([{ id: bet.id, updatedAt: bet.updatedAt }])
+      setSelectedIds((current) => current.filter((id) => id !== bet.id))
+      setActionMessage('Wager deleted and confirmed by Supabase.')
+    } catch (caught) {
+      setActionMessage(caught instanceof Error ? `Delete failed: ${caught.message}` : 'Delete was not confirmed. Retry when synchronization is available.')
+    }
   }
 
-  function deleteSelected() {
+  async function deleteSelected() {
     if (!selectedIds.length) return
     if (!window.confirm(`Delete ${selectedIds.length} selected wager${selectedIds.length === 1 ? '' : 's'}? This cannot be undone.`)) return
-    onDeleteBets(selectedIds)
-    setSelectedIds([])
-    setActionMessage('Selected wagers deleted.')
+    const selected: VersionedBetId[] = []
+    for (const id of selectedIds) {
+      const bet = bets.find((item) => item.id === id)
+      if (!bet?.updatedAt) {
+        setActionMessage(`Delete unavailable for wager ${id}: refresh the wager list to load its cloud version.`)
+        return
+      }
+      selected.push({ id, updatedAt: bet.updatedAt })
+    }
+    try {
+      await onDeleteBets(selected)
+      setSelectedIds([])
+      setActionMessage('Selected wagers deleted and confirmed by Supabase.')
+    } catch (caught) {
+      setActionMessage(caught instanceof Error ? `Bulk delete failed: ${caught.message}` : 'Bulk delete was not confirmed. Retry when synchronization is available.')
+      setSelectedIds([])
+    }
   }
 
-  function saveEdit(wager: import('../types/bet').NewBet) {
+  async function saveEdit(wager: import('../types/bet').NewBet) {
     if (!editingBet) return
-    onUpdateBet(editingBet.id, wager)
-    setEditingBet(null)
-    setActionMessage('Wager updated.')
+    if (!editingBet.updatedAt) {
+      setActionMessage('Update unavailable: refresh the wager list to load its cloud version.')
+      return
+    }
+    try {
+      await onUpdateBet(editingBet.id, wager, editingBet.updatedAt)
+      setEditingBet(null)
+      setActionMessage('Wager updated and confirmed by Supabase.')
+    } catch (caught) {
+      setActionMessage(caught instanceof Error ? `Update failed: ${caught.message}` : 'Update was not confirmed. Retry when synchronization is available.')
+      throw caught
+    }
   }
 
   function sortBy(key: SortKey) {

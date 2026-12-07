@@ -35,7 +35,7 @@ export function BulkWagerImport({
 }: {
   existingBets: readonly Bet[]
   aliases: PlayerAliasMap
-  onImport: (wagers: NewBet[]) => void
+  onImport: (wagers: NewBet[]) => void | Promise<void>
 }) {
   const [recap, setRecap] = useState('')
   const [year, setYear] = useState(() => new Date().getFullYear())
@@ -49,7 +49,7 @@ export function BulkWagerImport({
     setMessage('')
   }
 
-  function importSelected() {
+  async function importSelected() {
     const ready = rows.filter((row, index) => {
       const previousRows = rows.slice(0, index).map((previous) => ({ ...previous.wager, id: previous.rowId }))
       const duplicateIds = findDuplicateBetIds(row.wager, [...existingBets, ...previousRows])
@@ -60,11 +60,15 @@ export function BulkWagerImport({
       setMessage('Select at least one valid wager to import. Resolve validation errors first.')
       return
     }
-    onImport(ready.map((row) => row.wager))
-    setMessage(`${ready.length} wager${ready.length === 1 ? '' : 's'} imported successfully.`)
-    setRows([])
-    setRecap('')
-    setParsed(false)
+    try {
+      await onImport(ready.map((row) => row.wager))
+      setMessage(`${ready.length} wager${ready.length === 1 ? '' : 's'} imported successfully.`)
+      setRows([])
+      setRecap('')
+      setParsed(false)
+    } catch (caught) {
+      setMessage(caught instanceof Error ? `Import failed: ${caught.message}` : 'Import failed. No success was confirmed; retry when synchronization is available.')
+    }
   }
 
   function clear() {
@@ -111,7 +115,7 @@ export function BulkWagerImport({
           <label className="form-field"><span>Starting year</span><input aria-label="Starting year" type="number" min="2000" max="2100" value={year} onChange={(event) => setYear(Number(event.target.value))} /></label>
           <p>Month rollover is handled in the order of date sections (December to January advances the year).</p>
         </div>
-        <label className="form-field"><span>Daily recap text</span><textarea rows={12} value={recap} onChange={(event) => setRecap(event.target.value)} placeholder={'12/6 Bets\n\n1u - Ajay o19.5 PA (-120) ✅ - Overnight\n1u - Kenrich u16.5 PRA (-129) ✅ - Overnight\n1u - Ingram o27.5 PRA (-125) ✅ - Gally Collab'} /></label>
+        <label className="form-field"><span>Daily recap text</span><textarea rows={12} value={recap} onChange={(event) => setRecap(event.target.value)} placeholder={'Paste a date heading followed by your wager lines here.'} /></label>
         <div className="form-actions"><p><FileText size={15} /> No wager is saved until you confirm the preview.</p><button type="button" className="button button--primary" disabled={!recap.trim()} onClick={parse}>Parse recap</button></div>
       </section>
 

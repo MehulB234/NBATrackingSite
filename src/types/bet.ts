@@ -12,6 +12,7 @@ export type BetClassification = (typeof BET_CLASSIFICATIONS)[number]
 
 export interface Bet {
   id: string
+  updatedAt?: string
   date: string
   originalPlayerName: string | null
   canonicalPlayerName: string | null
@@ -31,4 +32,4 @@ export interface Bet {
   notes?: string
 }
 
-export type NewBet = Omit<Bet, 'id'>
+export type NewBet = Omit<Bet, 'id' | 'updatedAt'>

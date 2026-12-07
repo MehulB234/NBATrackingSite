@@ -3,26 +3,33 @@ import { useOutletContext } from 'react-router-dom'
 import { AlertTriangle, Check, Database, Download, Monitor, ShieldCheck, Upload } from 'lucide-react'
 import { PageHeading } from '../components/PageHeading'
 import type { DashboardContext } from '../components/DashboardLayout'
+import type { BackupRestoreSnapshot } from '../data/supabaseRepository'
 import { normalizeAliasKey } from '../data/playerAliases'
 import { betsToCsv, downloadTextFile, makeBackup, planBackupRestore, validateBackup } from '../utils/dataManagement'
 import type { BackupData } from '../utils/dataManagement'
 
 export function SettingsPage() {
-  const { bets, playerAliases, onAddPlayerAlias, onRestoreData, theme, onThemeChange } = useOutletContext<DashboardContext>()
+  const { bets, playerAliases, onAddPlayerAlias, onRestoreData, theme, preferenceUpdatedAt, onThemeChange } = useOutletContext<DashboardContext>()
   const [saved, setSaved] = useState(false)
   const [backupErrors, setBackupErrors] = useState<string[]>([])
   const [restorePreview, setRestorePreview] = useState<BackupData | null>(null)
+  const [restoreSnapshot, setRestoreSnapshot] = useState<BackupRestoreSnapshot | null>(null)
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge')
   const [skipDuplicates, setSkipDuplicates] = useState(true)
   const [dataMessage, setDataMessage] = useState('')
 
-  function addAlias(event: FormEvent<HTMLFormElement>) {
+  async function addAlias(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const alias = String(formData.get('alias')).trim()
     const canonicalName = String(formData.get('canonicalName')).trim()
     if (!alias || !canonicalName) return
-    onAddPlayerAlias(alias, canonicalName)
+    try {
+      await onAddPlayerAlias(alias, canonicalName)
+    } catch (caught) {
+      setDataMessage(caught instanceof Error ? `Alias save failed: ${caught.message}` : 'Alias save was not confirmed.')
+      return
+    }
     event.currentTarget.reset()
     setSaved(true)
     window.setTimeout(() => setSaved(false), 2500)
@@ -44,6 +51,7 @@ export function SettingsPage() {
     const file = event.target.files?.[0]
     if (!file) return
     setRestorePreview(null)
+    setRestoreSnapshot(null)
     setBackupErrors([])
     setDataMessage('')
     try {
@@ -54,6 +62,7 @@ export function SettingsPage() {
         return
       }
       setRestorePreview(validation.data)
+      setRestoreSnapshot({ bets, playerAliases, theme, preferenceUpdatedAt })
     } catch (error) {
       setBackupErrors([error instanceof Error ? `Could not read backup: ${error.message}` : 'Could not read the selected backup file.'])
     } finally {
@@ -61,31 +70,27 @@ export function SettingsPage() {
     }
   }
 
-  function restoreBackup() {
-    if (!restorePreview || !restorePlan) return
+  async function restoreBackup() {
+    if (!restorePreview || !restorePlan || !restoreSnapshot) return
     if (restorePlan.idConflicts.length > 0) {
       setBackupErrors([`The merge has conflicting wager IDs: ${restorePlan.idConflicts.join(', ')}. Choose replace or resolve the conflicting backup first.`])
       return
     }
     if (restoreMode === 'replace' && !window.confirm(`Replace ${bets.length} current wagers and settings with ${restorePreview.bets.length} backup wagers? This cannot be undone.`)) return
 
-    const nextAliases = restoreMode === 'replace' ? { ...restorePreview.playerAliases } : { ...playerAliases }
-    if (restoreMode === 'merge') {
-      for (const [incomingAlias, canonicalName] of Object.entries(restorePreview.playerAliases)) {
-        for (const existingAlias of Object.keys(nextAliases)) {
-          if (normalizeAliasKey(existingAlias) === normalizeAliasKey(incomingAlias)) delete nextAliases[existingAlias]
-        }
-        nextAliases[incomingAlias] = canonicalName
-      }
+    try {
+      await onRestoreData({
+        bets: restorePreview.bets,
+        playerAliases: restorePreview.playerAliases,
+        theme: restorePreview.theme,
+      }, restoreMode, skipDuplicates, restoreSnapshot)
+      setDataMessage(`${restorePlan.bets.length} wagers restored and confirmed by Supabase. ${restorePlan.duplicateIds.length} duplicate wager${restorePlan.duplicateIds.length === 1 ? '' : 's'} ${skipDuplicates && restoreMode === 'merge' ? 'skipped' : 'reviewed'}.`)
+      setRestorePreview(null)
+      setRestoreSnapshot(null)
+      setBackupErrors([])
+    } catch (caught) {
+      setBackupErrors([caught instanceof Error ? `Restore failed: ${caught.message}` : 'Restore was not confirmed. Your existing cloud data remains available.'])
     }
-    onRestoreData({
-      bets: restorePlan.bets,
-      playerAliases: nextAliases,
-      theme: restorePreview.theme,
-    })
-    setDataMessage(`${restorePlan.bets.length} wagers restored. ${restorePlan.duplicateIds.length} duplicate wager${restorePlan.duplicateIds.length === 1 ? '' : 's'} ${skipDuplicates && restoreMode === 'merge' ? 'skipped' : 'reviewed'}.`)
-    setRestorePreview(null)
-    setBackupErrors([])
   }
 
   return (
@@ -108,10 +113,10 @@ export function SettingsPage() {
           </div>
         </section>
         <section className="panel settings-panel">
-          <div className="settings-heading"><div className="settings-icon"><Database size={18} /></div><div><h2>Data &amp; storage</h2><p>Your betting data stays in this browser.</p></div></div>
+          <div className="settings-heading"><div className="settings-icon"><Database size={18} /></div><div><h2>Data &amp; storage</h2><p>Your private betting data is stored in your authenticated Supabase account.</p></div></div>
           <div className="settings-row">
-            <div><strong>Current data source</strong><span>Local browser storage · Supabase is not connected</span></div>
-            <span className="storage-badge"><span /> Local storage</span>
+            <div><strong>Current data source</strong><span>Authenticated Supabase account · Row Level Security enabled</span></div>
+            <span className="storage-badge"><span /> Supabase cloud</span>
           </div>
           <div className="data-management-actions">
             <div className="panel-heading"><div><h3>Export</h3><p>Download your current wagers and app preferences.</p></div></div>
@@ -121,7 +126,7 @@ export function SettingsPage() {
             </div>
             <div className="backup-restore">
               <h3>Restore JSON backup</h3>
-              <p>Validate and preview the file before merging or replacing saved browser data.</p>
+              <p>Validate and preview the file before merging or replacing saved cloud data.</p>
               <label className="button button--secondary backup-file-button"><Upload size={15} /> Choose backup file<input type="file" accept="application/json,.json" onChange={(event) => void previewBackup(event)} /></label>
             </div>
             {backupErrors.length > 0 && <div className="validation-summary" role="alert"><strong>Backup not applied:</strong><ul>{backupErrors.map((error) => <li key={error}>{error}</li>)}</ul></div>}
@@ -139,7 +144,7 @@ export function SettingsPage() {
                     ? `${restorePlan.idConflicts.length} conflicting IDs prevent merge.`
                     : `${restorePlan.duplicateIds.length} potential duplicate wagers detected.`}
                 </p>
-                <div className="button-row"><button type="button" className="button button--secondary" onClick={() => setRestorePreview(null)}>Cancel</button><button type="button" className="button button--primary" disabled={restoreMode === 'merge' && restorePlan.idConflicts.length > 0} onClick={restoreBackup}>{restoreMode === 'replace' ? 'Confirm replacement' : 'Apply merge'}</button></div>
+                <div className="button-row"><button type="button" className="button button--secondary" onClick={() => { setRestorePreview(null); setRestoreSnapshot(null) }}>Cancel</button><button type="button" className="button button--primary" disabled={!restoreSnapshot || (restoreMode === 'merge' && restorePlan.idConflicts.length > 0)} onClick={restoreBackup}>{restoreMode === 'replace' ? 'Confirm replacement' : 'Apply merge'}</button></div>
               </div>
             )}
             {dataMessage && <span className="save-status" role="status"><Check size={15} /> {dataMessage}</span>}
@@ -159,7 +164,7 @@ export function SettingsPage() {
             <label className="form-field"><span>Verified canonical name</span><input name="canonicalName" placeholder="Full player name" required /></label>
             <button type="submit" className="button button--primary">Add mapping</button>
           </form>
-          {saved && <span role="status" className="save-status"><Check size={15} /> Alias mapping saved to this browser</span>}
+          {saved && <span role="status" className="save-status"><Check size={15} /> Alias mapping confirmed by Supabase</span>}
           <div className="alias-map-list">
             {aliases.map(([alias, canonicalName]) => (
               <div className="alias-map-row" key={alias}><span>{alias}</span><span>→</span><strong>{canonicalName}</strong></div>

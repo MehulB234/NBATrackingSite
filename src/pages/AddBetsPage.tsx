@@ -16,16 +16,16 @@ export function AddBetsPage() {
   const [formKey, setFormKey] = useState(0)
   const [saved, setSaved] = useState('')
 
-  function addManualWager(wager: NewBet) {
-    onAddBet(wager)
+  async function addManualWager(wager: NewBet) {
+    await onAddBet(wager)
     setFormKey((key) => key + 1)
-    setSaved('Wager saved to this browser.')
+    setSaved('Wager saved to your Courtside IQ account.')
     window.setTimeout(() => setSaved(''), 3500)
   }
 
-  function addBulkWagers(wagers: NewBet[]) {
-    onAddBets(wagers)
-    setSaved(`${wagers.length} wagers saved to this browser.`)
+  async function addBulkWagers(wagers: NewBet[]) {
+    await onAddBets(wagers)
+    setSaved(`${wagers.length} wagers saved to your Courtside IQ account.`)
     window.setTimeout(() => setSaved(''), 3500)
   }
 

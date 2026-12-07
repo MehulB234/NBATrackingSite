@@ -21,20 +21,32 @@ import type { Bet, NewBet } from '../types/bet'
 import type { PlayerAliasMap } from '../data/playerAliases'
 import type { ThemePreference } from '../data/appData'
 import type { BackupData } from '../utils/dataManagement'
+import type { BackupRestoreSnapshot, VersionedBetId } from '../data/supabaseRepository'
+
+export type SyncStatus = 'synced' | 'saving' | 'offline' | 'sync_failed'
 
 interface DashboardLayoutProps {
   bets: Bet[]
   playerAliases: PlayerAliasMap
   theme: ThemePreference
+  preferenceUpdatedAt: string | null
+  syncStatus: SyncStatus
+  syncError: string | null
+  onRefresh: () => Promise<void>
+  onSignOut: () => void
   onThemeChange: (theme: ThemePreference) => void
-  persistenceError: string | null
-  onAddBet: (bet: Bet) => void
-  onAddBets: (bets: Bet[]) => void
-  onUpdateBet: (id: string, wager: NewBet) => void
-  onDeleteBets: (ids: readonly string[]) => void
-  onRestoreData: (data: BackupData) => void
-  onAddPlayerAlias: (alias: string, canonicalName: string) => void
-  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => void
+  onAddBet: (bet: Bet) => Promise<void>
+  onAddBets: (bets: Bet[]) => Promise<void>
+  onUpdateBet: (id: string, wager: NewBet, expectedUpdatedAt: string) => Promise<void>
+  onDeleteBets: (wagers: readonly VersionedBetId[]) => Promise<void>
+  onRestoreData: (
+    data: BackupData,
+    mode: 'merge' | 'replace',
+    skipDuplicates: boolean,
+    expectedSnapshot: BackupRestoreSnapshot,
+  ) => Promise<void>
+  onAddPlayerAlias: (alias: string, canonicalName: string) => Promise<void>
+  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => Promise<void>
 }
 
 interface NavigationItem {
@@ -55,16 +67,26 @@ const navigation: NavigationItem[] = [
 
 export interface DashboardContext {
   bets: Bet[]
-  onAddBet: (bet: NewBet) => void
-  onAddBets: (bets: NewBet[]) => void
-  onUpdateBet: (id: string, wager: NewBet) => void
-  onDeleteBets: (ids: readonly string[]) => void
-  onRestoreData: (data: BackupData) => void
+  onAddBet: (bet: NewBet) => Promise<void>
+  onAddBets: (bets: NewBet[]) => Promise<void>
+  onUpdateBet: (id: string, wager: NewBet, expectedUpdatedAt: string) => Promise<void>
+  onDeleteBets: (wagers: readonly VersionedBetId[]) => Promise<void>
+  onRestoreData: (
+    data: BackupData,
+    mode: 'merge' | 'replace',
+    skipDuplicates: boolean,
+    expectedSnapshot: BackupRestoreSnapshot,
+  ) => Promise<void>
   playerAliases: PlayerAliasMap
   theme: ThemePreference
+  preferenceUpdatedAt: string | null
   onThemeChange: (theme: ThemePreference) => void
-  onAddPlayerAlias: (alias: string, canonicalName: string) => void
-  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => void
+  onAddPlayerAlias: (alias: string, canonicalName: string) => Promise<void>
+  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => Promise<void>
+  syncStatus: SyncStatus
+  syncError: string | null
+  onRefresh: () => Promise<void>
+  onSignOut: () => void
 }
 
 const pageTitles: Record<string, string> = {
@@ -83,8 +105,12 @@ export function DashboardLayout({
   bets,
   playerAliases,
   theme,
+  preferenceUpdatedAt,
+  syncStatus,
+  syncError,
+  onRefresh,
+  onSignOut,
   onThemeChange,
-  persistenceError,
   onAddBet,
   onAddBets,
   onUpdateBet,
@@ -99,11 +125,11 @@ export function DashboardLayout({
   const title = pageTitles[location.pathname] ?? 'Overview'
 
   function addBet(bet: NewBet) {
-    onAddBet({ ...bet, id: crypto.randomUUID() })
+    return onAddBet({ ...bet, id: crypto.randomUUID() })
   }
 
   function addBets(newBets: NewBet[]) {
-    onAddBets(newBets.map((bet) => ({ ...bet, id: crypto.randomUUID() })))
+    return onAddBets(newBets.map((bet) => ({ ...bet, id: crypto.randomUUID() })))
   }
 
   return (
@@ -215,12 +241,16 @@ export function DashboardLayout({
           </div>
           <div className="topbar__right">
             <span className="topbar-season">NBA 2026–27</span>
-            <div className="live-status"><span /> {bets.length} wagers saved</div>
+            <div className={`cloud-sync cloud-sync--${syncStatus}`} role="status" title={syncError ?? undefined}>
+              <span /> {syncStatus === 'sync_failed' ? 'Sync failed' : syncStatus === 'saving' ? 'Saving' : syncStatus === 'offline' ? 'Offline' : 'Synced'}
+            </div>
+            <button type="button" className="topbar-action" onClick={() => void onRefresh()} aria-label="Refresh cloud data">Refresh</button>
+            <button type="button" className="topbar-action" onClick={onSignOut}>Sign out</button>
             <div className="topbar-divider" />
             <div className="topbar-avatar" aria-label="Courtside IQ">CI</div>
           </div>
         </header>
-        {persistenceError && <div className="storage-warning" role="alert">{persistenceError}</div>}
+        {syncError && <div className="storage-warning" role="alert">{syncError}</div>}
         <div className="page-content">
           <Outlet context={{
             bets,
@@ -233,7 +263,12 @@ export function DashboardLayout({
             onAddPlayerAlias,
             onAddPlayerAliases,
             theme,
+            preferenceUpdatedAt,
             onThemeChange,
+            syncStatus,
+            syncError,
+            onRefresh,
+            onSignOut,
           } satisfies DashboardContext} />
         </div>
         <footer className="app-footer">

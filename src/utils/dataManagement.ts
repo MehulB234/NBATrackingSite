@@ -75,7 +75,10 @@ export function makeBackup(
     exportedAt,
     appData: {
       version: 1,
-      bets: [...bets],
+      bets: bets.map((bet) => {
+        const { updatedAt: _updatedAt, ...portableBet } = bet
+        return portableBet
+      }),
       playerAliases: { ...playerAliases },
       theme,
     },

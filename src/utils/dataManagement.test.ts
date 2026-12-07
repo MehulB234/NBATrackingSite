@@ -23,6 +23,13 @@ describe('wager exports and backups', () => {
     })
   })
 
+  it('does not export cloud concurrency tokens in portable backups', () => {
+    const cloudWager = { ...historicalBets[0], updatedAt: '2026-12-07T12:00:00.000Z' }
+    const backup = makeBackup([cloudWager], DEFAULT_PLAYER_ALIASES, 'light')
+
+    expect(backup.appData.bets[0]).not.toHaveProperty('updatedAt')
+  })
+
   it('rejects invalid backups without returning partial data', () => {
     const invalid = makeBackup([{ ...historicalBets[0], oddsAmerican: 99 }], DEFAULT_PLAYER_ALIASES, 'light')
     const result = validateBackup(invalid)

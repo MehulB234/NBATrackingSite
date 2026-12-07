@@ -1,34 +1,88 @@
 # Courtside IQ
 
-NBA betting analytics dashboard for the 2026–27 season, initialized from the committed historical wager dataset.
+Courtside IQ is a private NBA betting analytics dashboard built with React, Vite, TypeScript, Tailwind CSS, Recharts, and Supabase. It calculates all financial and performance statistics from authenticated wager records; it does not generate sample wagers.
 
-## Getting started
+## Local development
+
+Requirements: Node.js 22 or later and npm.
 
 ```sh
 npm install
+cp .env.example .env.local
+```
+
+Set the project URL and **publishable** key in `.env.local`, then start Vite:
+
+```sh
 npm run dev
 ```
 
-## Scripts
+Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` belong in frontend configuration. Vite embeds `VITE_*` values into public JavaScript. Never put a database password, secret API key, or service-role key in any `VITE_*` variable or deploy setting.
 
-- `npm run dev` — start the Vite development server.
-- `npm run build` — type-check and create a production build.
-- `npm test` — run the Vitest suite.
-- `npm run lint` — run Oxlint.
+## Vercel deployment
 
-## Structure
+1. Import the repository into Vercel.
+2. Set the build command to `npm run build` and output directory to `dist`.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the Vercel Production environment (and Preview/Development only when those deployments should connect to Supabase).
+4. Configure Supabase Auth's Site URL and allowed redirect URLs for the exact production domain and any approved preview domains. Keep public sign-up and anonymous sign-in disabled; create authorized users through the trusted Supabase administration workflow.
+5. Deploy only after confirming the existing owner-only Row Level Security policies on `wagers`, `player_aliases`, and `user_preferences`. The application does not create, drop, or modify database tables or policies.
 
-- `src/components` — shared dashboard shell and presentation components.
-- `src/pages` — overview, bet history, market/player/timing/collaboration analytics, calendar, add bets, and settings.
-- `src/types` — wager model and supported statistical market, classification, direction, and result types.
-- `src/utils/analytics.ts` — centralized season, daily, monthly, market, direction, player, timing, collaborator, classification, cumulative-profit, drawdown, and streak calculations.
-- `src/data/betRepository.ts` — repository contract for a future persistent data adapter.
-- `src/data/historicalBets.ts` — 146 actual historical wagers, retaining source IDs and original list order.
-- `src/data/appData.ts` — one-time dataset initialization and versioned localStorage persistence for wagers and aliases.
-- `src/data/playerAliases.ts` — configurable exact-match player alias map and resolver.
+[`vercel.json`](./vercel.json) rewrites application routes to the Vite entry point so direct links and browser refreshes work. `npm run build` type-checks, builds the SPA, and scans every file in `dist/` (including any source maps) for the historical fixture's wager IDs and original pick descriptions. Production source maps are disabled.
 
-Statistical markets are PTS, REB, AST, 3PM, PR, PA, RA, and PRA; PARLAY is reserved for multi-leg wagers. Combo props (PR/PA/RA/PRA) are not parlays. Official, ladder, and lotto are wager classifications, while dejuicer parlay, overnight, and hook loss are independent indicators. Ladders and lottos retain their statistical market when known.
+## Authentication and data architecture
 
-Profit, ROI, and performance summaries use actual entered wagers only. Pending bets are excluded from settled financial totals; push stake is excluded from ROI; ladder and lotto financials contribute to overall performance but remain outside the official record. Timing and collaborator summaries are analytical groupings that can overlap; overall season totals always count each wager once. Player analytics use canonical names resolved from exact aliases and exclude PARLAY wagers to avoid attributing a multi-leg result to a single player. Units and percentages are formatted to two decimal places in the UI.
+- `src/auth/` restores and monitors the Supabase session. Protected dashboard pages are not rendered before authentication succeeds; logout or session expiration unmounts the authenticated workspace.
+- `src/data/supabaseClient.ts` constructs a persistent Supabase client from the two public Vite variables and reports missing configuration.
+- `src/data/supabaseRepository.ts` validates database records, maps snake_case columns to the application model, paginates reads, and scopes every table operation to the authenticated user ID. RLS remains the authorization boundary.
+- Wager edits and deletes use the `updated_at` value from the record shown to the user as a compare-and-set condition. Theme and alias updates also check their observed versions/current values. A conflict is surfaced for refresh/retry rather than silently overwriting a newer change.
+- `src/components/AuthenticatedDashboard.tsx` loads cloud data, refreshes on return/online, and reports Saving, Synced, Offline, or Sync failed. Failed or partial writes remain visible and are refreshed from the cloud where possible.
+- The one-time browser-to-cloud migration is only available after sign-in and requires explicit confirmation in the application. It verifies uploaded records before setting `migration_completed`; it never deletes the local backup.
+- `src/data/historicalBets.ts` is retained as a regression fixture, not imported by the production application. The build privacy check verifies the fixture IDs and picks do not appear in downloadable output.
+- UI and financial calculations remain in `src/pages/`, `src/components/`, and `src/utils/analytics.ts`. Financial rules are tested against the historical regression fixture.
 
-On first use, the dashboard seeds the historical dataset and then persists wagers and alias mappings in localStorage. Subsequent visits load the saved record instead of reseeding, so new entries survive reloads without duplicating historical wagers. Historical IDs and source ordering are preserved; same-day streaks follow list order, not a claimed settlement sequence. Supabase is not connected.
+The database schema is expected to already exist: `wagers`, `player_aliases`, and `user_preferences`, with the owner-only policies enabled. Do not add a service-role key to the browser or disable RLS.
+
+## Read-only RLS verification
+
+The verifier makes only `GET` requests. It checks that an unauthenticated request receives no wager rows, verifies two short-lived test-user tokens against their configured IDs, confirms user A can read a known existing test wager, and confirms user B cannot read that same row. It does not create or alter records.
+
+Use a **non-production Supabase project**, two dedicated test users, and a known wager row that already exists for user A. The verifier intentionally refuses to treat an invalid token or missing owner row as a successful test. It never prints tokens or returned wager data.
+
+Create an untracked local file such as `.env.rls-check` (ignored by Git) with:
+
+```dotenv
+SUPABASE_URL=https://your-test-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-test-project-publishable-key
+RLS_USER_A_TOKEN=short-lived-user-a-access-token
+RLS_USER_A_ID=user-a-auth-uuid
+RLS_USER_B_TOKEN=short-lived-user-b-access-token
+RLS_USER_B_ID=user-b-auth-uuid
+RLS_USER_A_WAGER_ID=existing-user-a-wager-id
+```
+
+Then run:
+
+```sh
+RLS_VERIFY_ENV_FILE=.env.rls-check npm run verify:rls
+```
+
+Use only a publishable key, never a service-role key. Keep the verification file outside version control and remove it when finished. Do not run this check against production unless the selected accounts and existing wager are explicitly approved for a read-only test.
+
+## Backups
+
+While signed in, open **Settings → Data & storage**:
+
+- Export all wagers to CSV, or export the filtered ledger CSV from Bet History.
+- Download a versioned JSON backup containing wagers, player aliases, and theme preference.
+- To restore, select a JSON backup, review the validation and duplicate preview, choose merge or replace, and confirm. Replace requires an additional confirmation. Do not close the page until Supabase confirms the restore; a partial failure is reported and the current cloud state is reloaded where possible.
+
+Keep downloaded backups in an access-controlled location. The application does not remove local backups after migration or cloud restore.
+
+## Checks
+
+```sh
+npm test
+npm run lint
+npm run build
+git diff --check
+```

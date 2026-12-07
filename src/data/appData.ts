@@ -3,7 +3,6 @@ import type { Bet } from '../types/bet'
 import { BET_CLASSIFICATIONS, BET_DIRECTIONS, BET_MARKETS, BET_RESULTS } from '../types/bet'
 import { DEFAULT_PLAYER_ALIASES, mergePlayerAliases, normalizeAliasKey, resolvePlayerAlias } from './playerAliases'
 import type { PlayerAliasMap } from './playerAliases'
-import { historicalBets } from './historicalBets'
 
 export const APP_DATA_STORAGE_KEY = 'courtside-iq:app-data:v1'
 export type ThemePreference = 'light' | 'dark'
@@ -91,10 +90,10 @@ function describeStorageError(error: unknown): string {
 
 function fallbackAppData(error: unknown): AppData {
   return {
-    bets: withResolvedAliases(historicalBets, DEFAULT_PLAYER_ALIASES),
+    bets: [],
     playerAliases: DEFAULT_PLAYER_ALIASES,
     theme: 'light',
-    persistenceError: `Could not load saved wagers: ${describeStorageError(error)}. Historical data is available for this session; saved data was not overwritten.`,
+    persistenceError: `Could not load saved wagers: ${describeStorageError(error)}. Saved data was not overwritten.`,
     persistenceEnabled: false,
   }
 }
@@ -124,7 +123,7 @@ export function loadAppData(storage: Storage): AppData {
     const raw = storage.getItem(APP_DATA_STORAGE_KEY)
     if (raw === null) {
       return {
-        bets: withResolvedAliases(historicalBets, DEFAULT_PLAYER_ALIASES),
+        bets: [],
         playerAliases: DEFAULT_PLAYER_ALIASES,
         theme: 'light',
         persistenceError: null,

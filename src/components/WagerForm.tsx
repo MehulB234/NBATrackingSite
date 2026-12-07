@@ -20,7 +20,7 @@ export function WagerForm({
   aliases: PlayerAliasMap
   existingBets: readonly Bet[]
   submitLabel: string
-  onSubmit: (wager: NewBet) => void
+  onSubmit: (wager: NewBet) => void | Promise<void>
   onCancel?: () => void
 }) {
   const [market, setMarket] = useState<BetMarket | null>(initialValue.market)
@@ -38,7 +38,7 @@ export function WagerForm({
   )]
   const collaborators = getCollaboratorNames(existingBets)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
@@ -78,7 +78,11 @@ export function WagerForm({
       bet.result === wager.result
     ))
     if (duplicate && !window.confirm('A similar wager already exists. Save this wager anyway?')) return
-    onSubmit(wager)
+    try {
+      await onSubmit(wager)
+    } catch (caught) {
+      setValidationErrors([caught instanceof Error ? `Could not save wager: ${caught.message}` : 'Could not save wager. Please try again.'])
+    }
   }
 
   return (
@@ -150,7 +154,7 @@ export function WagerForm({
         <label className="hook-loss-control"><input type="checkbox" name="hookLoss" checked={isHookLoss} disabled={result !== 'loss'} onChange={(event) => setIsHookLoss(event.target.checked)} /><span>Hook loss</span><small>Counts as a normal loss.</small></label>
       </div>
       <div className="form-actions">
-        <p><Check size={15} /> Saved to this browser automatically.</p>
+        <p><Check size={15} /> Changes are confirmed by Supabase before they are reported as saved.</p>
         <div className="button-row">
           {onCancel && <button type="button" className="button button--secondary" onClick={onCancel}><X size={15} /> Cancel</button>}
           <button type="submit" className="button button--primary">{submitLabel}</button>

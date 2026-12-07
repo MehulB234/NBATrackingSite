@@ -12,7 +12,16 @@ describe('persisted dashboard data', () => {
     storage.clear()
   })
 
+  it('does not seed historical wagers when no browser data exists', () => {
+    const data = loadAppData(storage)
+
+    expect(data.bets).toEqual([])
+    expect(data.playerAliases).toEqual(DEFAULT_PLAYER_ALIASES)
+    expect(storage.getItem(APP_DATA_STORAGE_KEY)).toBeNull()
+  })
+
   it('seeds actual historical wagers and resolves all confirmed single-player aliases', () => {
+    saveAppData(storage, historicalBets, {})
     const data = loadAppData(storage)
 
     expect(data.persistenceError).toBeNull()
@@ -77,6 +86,7 @@ describe('persisted dashboard data', () => {
   })
 
   it('persists wagers and aliases and never reseeds an intentionally empty saved wager list', () => {
+    saveAppData(storage, historicalBets, DEFAULT_PLAYER_ALIASES)
     const seed = loadAppData(storage)
     const newBet = {
       ...seed.bets[0],
@@ -112,7 +122,7 @@ describe('persisted dashboard data', () => {
 
     expect(loaded.persistenceEnabled).toBe(false)
     expect(loaded.persistenceError).toContain('Could not load saved wagers')
-    expect(loaded.bets).toHaveLength(146)
+    expect(loaded.bets).toEqual([])
     expect(storage.getItem(APP_DATA_STORAGE_KEY)).toBe('{invalid')
   })
 })
