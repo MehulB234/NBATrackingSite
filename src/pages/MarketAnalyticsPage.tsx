@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import { useOutletContext } from 'react-router-dom'
 import {
   calculateComboPropBreakdown,
@@ -43,7 +43,7 @@ function CategoryCard({ title, summary }: {
 }
 
 export function MarketAnalyticsPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets } = useOutletContext<DashboardPageContext>()
   const allMarketRows = calculateMarketBreakdown(bets).filter((row) => row.totalWagers > 0)
   const marketRows = allMarketRows.filter((row) => row.market)
   const marketDirections = calculateMarketDirectionBreakdown(bets)

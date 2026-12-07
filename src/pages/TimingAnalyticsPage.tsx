@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import { calculateDailySummaries, calculateTimingAnalytics, formatPercentage, formatUnits } from '../utils/analytics'
 
 const ProfitMetricChart = lazy(() => import('../components/ProfitMetricChart').then((module) => ({ default: module.ProfitMetricChart })))
@@ -38,7 +38,7 @@ function TimingCard({
 }
 
 export function TimingAnalyticsPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets } = useOutletContext<DashboardPageContext>()
   const timing = calculateTimingAnalytics(bets)
   const rows = [
     { label: 'Overnight', summary: timing.overnight },

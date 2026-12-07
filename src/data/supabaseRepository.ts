@@ -51,6 +51,13 @@ export class ConcurrentCloudEditError extends CloudRepositoryError {
   }
 }
 
+export class AdministratorAuthorizationError extends CloudRepositoryError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AdministratorAuthorizationError'
+  }
+}
+
 type CloudRecord = Record<string, unknown>
 
 function isRecord(value: unknown): value is CloudRecord {
@@ -209,6 +216,14 @@ function recordArray(value: unknown): CloudRecord[] {
 }
 
 export function createSupabaseRepository(client: SupabaseClient) {
+  async function assertAdministrator(): Promise<void> {
+    const { data, error } = await client.rpc('is_courtside_admin')
+    if (error) {
+      throw new AdministratorAuthorizationError(`Administrator access could not be verified: ${error.message}`)
+    }
+    if (data !== true) throw new AdministratorAuthorizationError('This account is not authorized to manage Courtside IQ data.')
+  }
+
   async function loadBets(userId: string): Promise<Bet[]> {
     const bets: Bet[] = []
     for (let from = 0; ; from += pageSize) {
@@ -577,17 +592,24 @@ export function createSupabaseRepository(client: SupabaseClient) {
     }
   }
 
+  function authorized<Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) {
+    return async (...args: Args): Promise<Result> => {
+      await assertAdministrator()
+      return operation(...args)
+    }
+  }
+
   return {
-    loadWorkspace,
-    insertBets,
-    insertMigrationBets,
-    updateBet,
-    deleteBets,
-    insertMigrationAliases,
-    savePlayerAliases,
-    saveTheme,
-    completeMigration,
-    restoreBackup,
+    loadWorkspace: authorized(loadWorkspace),
+    insertBets: authorized(insertBets),
+    insertMigrationBets: authorized(insertMigrationBets),
+    updateBet: authorized(updateBet),
+    deleteBets: authorized(deleteBets),
+    insertMigrationAliases: authorized(insertMigrationAliases),
+    savePlayerAliases: authorized(savePlayerAliases),
+    saveTheme: authorized(saveTheme),
+    completeMigration: authorized(completeMigration),
+    restoreBackup: authorized(restoreBackup),
   }
 }
 

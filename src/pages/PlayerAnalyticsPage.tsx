@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import {
   calculateBetSettlement,
   calculateMarketBreakdown,
@@ -19,7 +19,7 @@ const ProfitMetricChart = lazy(() => import('../components/ProfitMetricChart').t
 type PlayerSort = 'name' | 'wagers' | 'record' | 'winRate' | 'profit' | 'roi'
 
 export function PlayerAnalyticsPage() {
-  const { bets, playerAliases, onAddPlayerAliases } = useOutletContext<DashboardContext>()
+  const { bets, playerAliases, isAdmin, onAddPlayerAliases } = useOutletContext<DashboardPageContext>()
   const [canonicalNames, setCanonicalNames] = useState<Record<string, string>>({})
   const [selectedAliases, setSelectedAliases] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -65,6 +65,7 @@ export function PlayerAnalyticsPage() {
 
   async function resolveSelectedAliases(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!isAdmin || !onAddPlayerAliases) return
     const mappings = unresolved
       .filter(({ originalName }) => selectedAliases.includes(originalName))
       .map(({ originalName }) => ({ alias: originalName, canonicalName: canonicalNames[originalName]?.trim() ?? '' }))
@@ -183,7 +184,7 @@ export function PlayerAnalyticsPage() {
             />
           )}
 
-          {unresolved.length > 0 && (
+          {isAdmin && unresolved.length > 0 && (
             <details className="panel unresolved-panel">
               <summary><span><strong>Unresolved player aliases</strong><small>{unresolved.length} names need verified identities. No identity is guessed.</small></span><span className="tag tag--amber">Manage</span></summary>
               <form className="alias-review-form" onSubmit={resolveSelectedAliases}>

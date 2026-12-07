@@ -4,7 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import { calculateBetSettlement, calculateDailySummaries, calculateMonthlySummaries, calculateSeasonSummary, formatPercentage, formatUnits } from '../utils/analytics'
 
 function currentMonth(): string {
@@ -23,7 +23,7 @@ function shiftMonth(value: string, delta: number): string {
 }
 
 export function CalendarPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets } = useOutletContext<DashboardPageContext>()
   const [viewMonth, setViewMonth] = useState(() => {
     const latest = bets.toSorted((left, right) => right.date.localeCompare(left.date))[0]
     return latest?.date.slice(0, 7) ?? currentMonth()

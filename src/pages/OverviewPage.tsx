@@ -14,7 +14,7 @@ import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { MetricCard } from '../components/MetricCard'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import {
   calculateBetSettlement,
   calculateCollaborationAnalytics,
@@ -71,7 +71,7 @@ function QuickStat({
 }
 
 export function OverviewPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets, isAdmin } = useOutletContext<DashboardPageContext>()
   const [range, setRange] = useState<DateRange>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
@@ -119,7 +119,7 @@ export function OverviewPage() {
         eyebrow="2026–27 season · Executive overview"
         title="Your season at a glance"
         description="A clear read on your returns, trends, and latest wagers."
-        action={<Link className="button button--primary" to="/add"><Plus size={17} /> Add wager</Link>}
+        action={isAdmin ? <Link className="button button--primary" to="/add"><Plus size={17} /> Add wager</Link> : undefined}
       />
 
       <section className="date-filter-bar" aria-label="Overview date range">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { getSupabaseClient } from '../data/supabaseClient'
 import { AuthContext } from './authContext'
-import type { AuthContextValue, AuthStatus } from './authContext'
+import type { AdminAuthorizationStatus, AuthContextValue, AuthStatus } from './authContext'
 
 function messageFrom(error: unknown): string {
   return error instanceof Error ? error.message : 'An unexpected authentication error occurred.'
@@ -19,12 +19,30 @@ export function AuthProvider({ children, client: injectedClient }: { children: R
   const [client, setClient] = useState<SupabaseClient | null>(initialAuth.client)
   const [session, setSession] = useState<Session | null>(null)
   const [status, setStatus] = useState<AuthStatus>(client ? 'loading' : 'error')
+  const [adminAuthorizationResult, setAdminAuthorizationResult] = useState<{
+    userId: string
+    accessToken: string
+    status: AdminAuthorizationStatus
+    error: string | null
+  } | null>(null)
   const [error, setError] = useState<string | null>(initialAuth.error)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [retryCount, setRetryCount] = useState(0)
   const signingOut = useRef(false)
   const hadSession = useRef(false)
   const authEventRevision = useRef(0)
+  const adminRequestRevision = useRef(0)
+  const adminAuthorizationMatchesSession = Boolean(session &&
+    adminAuthorizationResult?.userId === session.user.id &&
+    adminAuthorizationResult.accessToken === session.access_token)
+  const adminAuthorization: AdminAuthorizationStatus = !session
+    ? 'unknown'
+    : adminAuthorizationMatchesSession
+      ? adminAuthorizationResult?.status ?? 'checking'
+      : 'checking'
+  const adminAuthorizationError = adminAuthorizationMatchesSession ? adminAuthorizationResult?.error ?? null : null
+  const sessionUserId = session?.user.id
+  const sessionAccessToken = session?.access_token
 
   useEffect(() => {
     let active = true
@@ -74,6 +92,51 @@ export function AuthProvider({ children, client: injectedClient }: { children: R
     }
   }, [client, retryCount])
 
+  useEffect(() => {
+    const revision = ++adminRequestRevision.current
+    let active = true
+    if (!client || !sessionUserId || !sessionAccessToken) {
+      return () => { active = false }
+    }
+
+    const identity = { userId: sessionUserId, accessToken: sessionAccessToken }
+    let verificationSequence = 0
+    const verifyAdministrator = () => {
+      const request = ++verificationSequence
+      setAdminAuthorizationResult((current) => current?.userId === identity.userId &&
+        current.accessToken === identity.accessToken &&
+        current.status === 'authorized'
+        ? current
+        : { ...identity, status: 'checking', error: null })
+      void Promise.resolve(client.rpc('is_courtside_admin')).then(({ data, error: authorizationError }) => {
+        if (!active || request !== verificationSequence || revision !== adminRequestRevision.current) return
+        if (authorizationError) {
+          setAdminAuthorizationResult({ ...identity, status: 'error', error: authorizationError.message })
+          return
+        }
+        setAdminAuthorizationResult({
+          ...identity,
+          status: data === true ? 'authorized' : 'denied',
+          error: null,
+        })
+      }).catch((caught: unknown) => {
+        if (!active || request !== verificationSequence || revision !== adminRequestRevision.current) return
+        setAdminAuthorizationResult({ ...identity, status: 'error', error: messageFrom(caught) })
+      })
+    }
+    const refreshAuthorization = () => {
+      if (document.visibilityState === 'visible') verifyAdministrator()
+    }
+    verifyAdministrator()
+    const interval = window.setInterval(verifyAdministrator, 60_000)
+    document.addEventListener('visibilitychange', refreshAuthorization)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refreshAuthorization)
+    }
+  }, [client, sessionAccessToken, sessionUserId])
+
   const signIn = useCallback(async (email: string, password: string) => {
     if (!client) throw new Error('Authentication is not ready.')
     setError(null)
@@ -118,12 +181,14 @@ export function AuthProvider({ children, client: injectedClient }: { children: R
     client,
     session,
     status,
+    adminAuthorization,
+    adminAuthorizationError,
     error: error ?? (status === 'error' ? 'Authentication could not be initialized.' : null),
     sessionExpired,
     signIn,
     signOut,
     retry,
-  }), [client, error, retry, session, sessionExpired, signIn, signOut, status])
+  }), [adminAuthorization, adminAuthorizationError, client, error, retry, session, sessionExpired, signIn, signOut, status])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

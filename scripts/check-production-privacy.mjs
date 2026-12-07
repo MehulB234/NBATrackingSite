@@ -9,6 +9,7 @@ const historicalPicks = [...historicalFixture.matchAll(/"originalPick":\s*("(?:\
   .map((match) => JSON.parse(match[1]))
   .filter((pick) => pick.length >= 12)
 const privateMarkers = [...new Set([...historicalIds, ...historicalPicks])]
+const administratorId = 'c28a9eb6-2e0f-4424-85fd-c5a0f05e898f'
 
 if (historicalIds.length !== 146 || privateMarkers.length < historicalIds.length) {
   throw new Error('Production privacy check could not extract the historical dataset markers.')
@@ -32,6 +33,9 @@ for (const asset of assets) {
   if (marker) {
     throw new Error(`Historical wager fixture content was found in a production asset: ${asset}`)
   }
+  if (content.includes(Buffer.from(administratorId))) {
+    throw new Error(`The administrator identity was found in a production asset: ${asset}`)
+  }
 }
 
 const sourceMaps = assets.filter((asset) => asset.endsWith('.map'))
@@ -39,4 +43,4 @@ if (sourceMaps.length) {
   throw new Error('Production source maps are enabled; disable them before publishing assets.')
 }
 
-console.log(`Production privacy check passed across ${assets.length} public files: historical wager IDs and picks are absent; no source maps were emitted.`)
+console.log(`Production privacy check passed across ${assets.length} public files: historical wager IDs/picks and the administrator ID are absent; no source maps were emitted.`)

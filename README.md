@@ -1,6 +1,6 @@
 # Courtside IQ
 
-Courtside IQ is a private NBA betting analytics dashboard built with React, Vite, TypeScript, Tailwind CSS, Recharts, and Supabase. It calculates all financial and performance statistics from authenticated wager records; it does not generate sample wagers.
+Courtside IQ is a public, read-only NBA betting analytics site with an exclusive administrator workspace. React, Vite, TypeScript, Recharts, and Supabase power the dashboard. Analytics are calculated from authorized Supabase wager data; the application does not create sample or production wagers.
 
 ## Local development
 
@@ -11,74 +11,104 @@ npm install
 cp .env.example .env.local
 ```
 
-Set the project URL and **publishable** key in `.env.local`, then start Vite:
+Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env.local`, then start Vite:
 
 ```sh
 npm run dev
 ```
 
-Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` belong in frontend configuration. Vite embeds `VITE_*` values into public JavaScript. Never put a database password, secret API key, or service-role key in any `VITE_*` variable or deploy setting.
+Only the project URL and publishable key belong in frontend configuration. `VITE_*` values are included in downloadable JavaScript. Never add a database password, secret API key, or service-role key to source code, `.env.local` committed files, or Vercel `VITE_*` settings.
 
-## Vercel deployment
+## Public and administrator access
 
-1. Import the repository into Vercel.
-2. Set the build command to `npm run build` and output directory to `dist`.
-3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to the Vercel Production environment (and Preview/Development only when those deployments should connect to Supabase).
-4. Configure Supabase Auth's Site URL and allowed redirect URLs for the exact production domain and any approved preview domains. Keep public sign-up and anonymous sign-in disabled; create authorized users through the trusted Supabase administration workflow.
-5. Deploy only after confirming the existing owner-only Row Level Security policies on `wagers`, `player_aliases`, and `user_preferences`. The application does not create, drop, or modify database tables or policies.
+- The default application routes (`/`, `/history`, `/markets`, `/players`, `/timing`, `/collaboration`, and `/calendar`) are public and read-only.
+- Public visitors can see historical, future, pending, and settled wagers, and use the existing search, filters, charts, and calendar.
+- Public UI state uses a dedicated `PublicBet` type and the separate `src/data/publicBetRepository.ts` repository. It calls only `public.public_wagers_page`; it never queries the private tables or loads browser backups.
+- Public results contain only wager ID, date, original/canonical player names, original pick, market, direction, line, American odds, stake, result, classification, dejuicer/hook/overnight flags, collaborators, and sportsbook. They exclude owner IDs, notes, aliases, preferences, emails, auth/session data, and internal timestamps. The public endpoint includes pending wagers; pending rows remain excluded from settled financial calculations.
+- The database remains authoritative. Public pages refresh on request, when the app returns to the foreground, and on reconnect. Public data changes do not require a frontend deployment.
+- Visitor theme preferences are stored under a separate browser-local key and do not read or modify the administrator’s cloud theme.
+- `/login` is administrator sign-in only; registration and anonymous account creation remain disabled. A valid Supabase session is not sufficient for administrator access: the app waits for the database `public.is_courtside_admin()` result before mounting private data.
+- The administrator sees the existing editable dashboard, Add Bets, Settings, migration, alias, import, and backup functionality. Private operations independently verify administrator authorization in the client repository, while RLS is the security boundary. Logging out returns to the public dashboard and unmounts the private workspace.
+- Non-administrator authenticated users receive the same public wager interface as visitors. Direct `/add`, `/settings`, or migration-route navigation cannot bypass the database authorization check.
 
-[`vercel.json`](./vercel.json) rewrites application routes to the Vite entry point so direct links and browser refreshes work. `npm run build` type-checks, builds the SPA, and scans every file in `dist/` (including any source maps) for the historical fixture's wager IDs and original pick descriptions. Production source maps are disabled.
+## Database security migration
 
-## Authentication and data architecture
+The database migration and its rollback are version-controlled at:
 
-- `src/auth/` restores and monitors the Supabase session. Protected dashboard pages are not rendered before authentication succeeds; logout or session expiration unmounts the authenticated workspace.
-- `src/data/supabaseClient.ts` constructs a persistent Supabase client from the two public Vite variables and reports missing configuration.
-- `src/data/supabaseRepository.ts` validates database records, maps snake_case columns to the application model, paginates reads, and scopes every table operation to the authenticated user ID. RLS remains the authorization boundary.
-- Wager edits and deletes use the `updated_at` value from the record shown to the user as a compare-and-set condition. Theme and alias updates also check their observed versions/current values. A conflict is surfaced for refresh/retry rather than silently overwriting a newer change.
-- `src/components/AuthenticatedDashboard.tsx` loads cloud data, refreshes on return/online, and reports Saving, Synced, Offline, or Sync failed. Failed or partial writes remain visible and are refreshed from the cloud where possible.
-- The one-time browser-to-cloud migration is only available after sign-in and requires explicit confirmation in the application. It verifies uploaded records before setting `migration_completed`; it never deletes the local backup.
-- `src/data/historicalBets.ts` is retained as a regression fixture, not imported by the production application. The build privacy check verifies the fixture IDs and picks do not appear in downloadable output.
-- UI and financial calculations remain in `src/pages/`, `src/components/`, and `src/utils/analytics.ts`. Financial rules are tested against the historical regression fixture.
+- **Apply:** [`supabase/migrations/20261207000000_public_dashboard_admin_access.sql`](./supabase/migrations/20261207000000_public_dashboard_admin_access.sql)
+- **Rollback:** [`supabase/rollback/20261207000000_restore_private_dashboard.sql`](./supabase/rollback/20261207000000_restore_private_dashboard.sql)
+- **Transactional verification procedure:** [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql)
 
-The database schema is expected to already exist: `wagers`, `player_aliases`, and `user_preferences`, with the owner-only policies enabled. Do not add a service-role key to the browser or disable RLS.
+**Neither the migration nor rollback has been executed.** Review and test both files against a separate staging Supabase project first. Before a production change:
 
-## Read-only RLS verification
+1. Make and independently verify an access-controlled database backup.
+2. Confirm the three existing tables and their columns, triggers, constraints, and current owner-only RLS behavior in staging.
+3. Apply the migration in staging using the repository’s normal Supabase migration workflow. It requires a database migration owner able to transfer the new SECURITY DEFINER functions to `postgres`.
+4. Run both verification procedures below in staging, review the results, and confirm the existing financial regression suite.
+5. Apply the reviewed migration to production only after explicit approval and an approved maintenance window. No wager rows are changed by the migration.
 
-The verifier makes only `GET` requests. It checks that an unauthenticated request receives no wager rows, verifies two short-lived test-user tokens against their configured IDs, confirms user A can read a known existing test wager, and confirms user B cannot read that same row. It does not create or alter records.
+The migration snapshots existing policies, table/column grants, and RLS enabled/forced states in the non-API `courtside_private` schema before replacing policies. Its authorization table stores only the single designated administrator UUID (`c28a9eb6-2e0f-4424-85fd-c5a0f05e898f`); the UUID is not embedded in frontend code. The policy helper exposes only a boolean for the current authenticated caller.
 
-Use a **non-production Supabase project**, two dedicated test users, and a known wager row that already exists for user A. The verifier intentionally refuses to treat an invalid token or missing owner row as a successful test. It never prints tokens or returned wager data.
+All existing policies on `wagers`, `player_aliases`, and `user_preferences` are replaced (not supplemented). Authenticated table access is granted only with policies that require both the database administrator check and `auth.uid() = user_id`. Anonymous users receive no direct underlying-table permissions. The public read function is `SECURITY DEFINER`, owned by `postgres`, has a fixed `pg_catalog` search path, accepts only bounded pagination arguments, selects an explicit public projection, and binds results to the configured administrator row without accepting an owner identity from the caller.
 
-Create an untracked local file such as `.env.rls-check` (ignored by Git) with:
+The rollback reconstructs the snapshotted pre-migration table policies, table/column grants, and RLS flags, then removes only the migration’s functions and private configuration schema. Run it only as a deliberate rollback, in reverse migration order. Do not remove the snapshot tables before rollback.
+
+## Security verification
+
+### Public API read-only verifier
+
+[`scripts/verify-public-api.mjs`](./scripts/verify-public-api.mjs) verifies public pagination and exact response field allowlisting, confirms anonymous callers cannot read the underlying tables, confirms an unrelated authenticated user receives no private rows, and checks that the configured administrator can read an existing owned wager. It sends `GET` requests plus a `POST` to the explicitly read-only `STABLE` public RPC; it sends **no database write request**.
+
+Use a staging project, dedicated administrator and non-administrator test users, and an existing administrator wager. Put these values in an ignored local file such as `.env.public-check` (never commit it):
 
 ```dotenv
-SUPABASE_URL=https://your-test-project.supabase.co
-SUPABASE_PUBLISHABLE_KEY=your-test-project-publishable-key
-RLS_USER_A_TOKEN=short-lived-user-a-access-token
-RLS_USER_A_ID=user-a-auth-uuid
-RLS_USER_B_TOKEN=short-lived-user-b-access-token
-RLS_USER_B_ID=user-b-auth-uuid
-RLS_USER_A_WAGER_ID=existing-user-a-wager-id
+SUPABASE_URL=https://your-staging-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=your-staging-publishable-key
+PUBLIC_ADMIN_ACCESS_TOKEN=short-lived-admin-access-token
+PUBLIC_ADMIN_USER_ID=designated-admin-auth-uuid
+PUBLIC_ADMIN_WAGER_ID=existing-admin-wager-id
+PUBLIC_OTHER_USER_ACCESS_TOKEN=short-lived-non-admin-access-token
+PUBLIC_OTHER_USER_ID=non-admin-auth-uuid
 ```
 
 Then run:
 
 ```sh
-RLS_VERIFY_ENV_FILE=.env.rls-check npm run verify:rls
+PUBLIC_VERIFY_ENV_FILE=.env.public-check npm run verify:public-api
 ```
 
-Use only a publishable key, never a service-role key. Keep the verification file outside version control and remove it when finished. Do not run this check against production unless the selected accounts and existing wager are explicitly approved for a read-only test.
+The script does not print tokens, IDs, or wager contents. It does not test writes.
 
-## Backups
+### SQL policy and mutation checks
 
-While signed in, open **Settings → Data & storage**:
+Use [`supabase/verification/public_dashboard_security_checks.sql`](./supabase/verification/public_dashboard_security_checks.sql) **only on staging** with a disposable non-admin test user that has no existing rows in the three private tables, an existing admin alias and preference, an existing admin wager, and an existing pending admin wager. Replace the test placeholders in a local copy. Run it as a migration/database owner in one SQL session. The script starts a transaction, creates only temporary fixture copies, tests anonymous reads and mutations, unauthorized reads/inserts/updates/deletes, administrator reads and writes, the public field allowlist, and pending-wager visibility, then ends with `ROLLBACK`. If any assertion fails, stop and explicitly roll back before closing the session.
 
-- Export all wagers to CSV, or export the filtered ledger CSV from Bet History.
-- Download a versioned JSON backup containing wagers, player aliases, and theme preference.
-- To restore, select a JSON backup, review the validation and duplicate preview, choose merge or replace, and confirm. Replace requires an additional confirmation. Do not close the page until Supabase confirms the restore; a partial failure is reported and the current cloud state is reloaded where possible.
+Do not use the transactional mutation checks against production. The API verifier is read-only and can be run separately against staging.
 
-Keep downloaded backups in an access-controlled location. The application does not remove local backups after migration or cloud restore.
+## Financial integrity and data privacy
 
-## Checks
+The calculation engine in `src/utils/analytics.ts` remains shared by public and administrator dashboards. It preserves American-odds settlement, fractional stakes, push and pending treatment, official record exclusions for ladders/lottos, hooks, combination/parlay distinctions, timing/collaboration/player analytics, chronological streak conventions, and drawdown. Historical expected values remain tests, not UI constants.
+
+The historical wager fixture remains available only to regression tests. `vite.config.ts` prevents it entering the production module graph; source maps are disabled; the production build scans all emitted assets. The database, not a downloaded JavaScript bundle, is the source of public wager data. Public display fields are intentionally public, so treat public pick/player/collaborator/sportsbook values as publishable when entering or correcting wagers. Private notes are not selected by the public function or included in the public TypeScript model.
+
+## Backups and recovery
+
+The administrator can use **Settings → Data & storage** to export CSV/JSON backups and restore a validated backup using merge or replace. Keep backups in an access-controlled location. The application does not remove local backups after migration or restore. A failed multi-row operation is surfaced; reload the confirmed cloud state and review before retrying.
+
+The existing schema has no transaction/RPC contract for multi-row imports, alias migration, or backup restore. Those workflows can partially commit if a later request fails. Stale-write checks and RLS prevent silent overwrites/unauthorized access, but a partial operation may need manual review and retry. This is a known limitation; do not assume automatic rollback for multi-request operations.
+
+## Vercel deployment
+
+1. Import the repository into Vercel.
+2. Use build command `npm run build` and output directory `dist`.
+3. Set only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+4. Configure Supabase Auth Site URL and approved redirect URLs for the exact production domain. Keep sign-up and anonymous authentication disabled.
+5. Review and apply the database migration separately, only after staging verification and approval. The application deployment does not execute SQL.
+6. Confirm the production public API verifier and browser smoke checks after the database change.
+
+[`vercel.json`](./vercel.json) rewrites SPA paths to the Vite entry point. Production source maps are disabled. `npm run build` type-checks, builds, and scans emitted files for historical fixture content.
+
+## Validation
 
 ```sh
 npm test
@@ -86,3 +116,5 @@ npm run lint
 npm run build
 git diff --check
 ```
+
+Database migrations, rollback SQL, live API verification, production records, and Vercel deployment are separate manual operations; automated tests use mocked Supabase clients and isolated fixtures.

@@ -65,8 +65,18 @@ const navigation: NavigationItem[] = [
   { label: 'Calendar', to: '/calendar', icon: CalendarDays },
 ]
 
-export interface DashboardContext {
+export interface DashboardPageContext {
   bets: Bet[]
+  playerAliases: PlayerAliasMap
+  theme: ThemePreference
+  isAdmin: boolean
+  onUpdateBet?: (id: string, wager: NewBet, expectedUpdatedAt: string) => Promise<void>
+  onDeleteBets?: (wagers: readonly VersionedBetId[]) => Promise<void>
+  onAddPlayerAliases?: (mappings: Array<{ alias: string; canonicalName: string }>) => Promise<void>
+}
+
+export interface DashboardContext extends DashboardPageContext {
+  isAdmin: true
   onAddBet: (bet: NewBet) => Promise<void>
   onAddBets: (bets: NewBet[]) => Promise<void>
   onUpdateBet: (id: string, wager: NewBet, expectedUpdatedAt: string) => Promise<void>
@@ -77,12 +87,9 @@ export interface DashboardContext {
     skipDuplicates: boolean,
     expectedSnapshot: BackupRestoreSnapshot,
   ) => Promise<void>
-  playerAliases: PlayerAliasMap
-  theme: ThemePreference
   preferenceUpdatedAt: string | null
   onThemeChange: (theme: ThemePreference) => void
   onAddPlayerAlias: (alias: string, canonicalName: string) => Promise<void>
-  onAddPlayerAliases: (mappings: Array<{ alias: string; canonicalName: string }>) => Promise<void>
   syncStatus: SyncStatus
   syncError: string | null
   onRefresh: () => Promise<void>
@@ -182,7 +189,7 @@ export function DashboardLayout({
           ))}
         </nav>
 
-        <div className="nav-section-label nav-section-label--second">Manage</div>
+        <div className="nav-section-label nav-section-label--second">Admin tools</div>
         <nav className="primary-nav" aria-label="Bet management">
           <NavLink
             to="/add"
@@ -206,10 +213,10 @@ export function DashboardLayout({
 
         <div className="sidebar__bottom">
           <div className="sidebar-profile">
-            <div className="avatar">ME</div>
+            <div className="avatar">AD</div>
             <div className="sidebar-profile__details">
-              <strong>My workspace</strong>
-              <span>Personal account</span>
+              <strong>Administrator</strong>
+              <span>Courtside IQ workspace</span>
             </div>
             <Command className="profile-command" size={14} aria-hidden="true" />
           </div>
@@ -240,7 +247,7 @@ export function DashboardLayout({
             </div>
           </div>
           <div className="topbar__right">
-            <span className="topbar-season">NBA 2026–27</span>
+            <span className="topbar-season">NBA 2026–27 · Admin</span>
             <div className={`cloud-sync cloud-sync--${syncStatus}`} role="status" title={syncError ?? undefined}>
               <span /> {syncStatus === 'sync_failed' ? 'Sync failed' : syncStatus === 'saving' ? 'Saving' : syncStatus === 'offline' ? 'Offline' : 'Synced'}
             </div>
@@ -262,6 +269,7 @@ export function DashboardLayout({
             playerAliases,
             onAddPlayerAlias,
             onAddPlayerAliases,
+            isAdmin: true,
             theme,
             preferenceUpdatedAt,
             onThemeChange,

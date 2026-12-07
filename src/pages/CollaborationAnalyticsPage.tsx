@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { BreakdownTable } from '../components/BreakdownTable'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeading } from '../components/PageHeading'
-import type { DashboardContext } from '../components/DashboardLayout'
+import type { DashboardPageContext } from '../components/DashboardLayout'
 import { calculateCollaborationAnalytics, formatPercentage, formatUnits } from '../utils/analytics'
 import type { PerformanceSummary } from '../utils/analytics'
 
@@ -42,7 +42,7 @@ function CollaboratorCard({
 }
 
 export function CollaborationAnalyticsPage() {
-  const { bets } = useOutletContext<DashboardContext>()
+  const { bets } = useOutletContext<DashboardPageContext>()
   const collaboration = calculateCollaborationAnalytics(bets)
   const groupRows = [
     { label: 'Solo', summary: collaboration.solo },

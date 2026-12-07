@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { historicalBets } from './historicalBets'
-import { ConcurrentCloudEditError, createSupabaseRepository } from './supabaseRepository'
+import { AdministratorAuthorizationError, ConcurrentCloudEditError, createSupabaseRepository } from './supabaseRepository'
 import type { Bet } from '../types/bet'
 
 type Row = Record<string, unknown>
@@ -122,13 +122,23 @@ function toRow(bet: Bet, userId = 'user-1'): Row {
 
 function makeClient(seed: Record<string, Row[]> = {}) {
   const rows = structuredClone(seed)
+  const rpc = vi.fn(async () => ({ data: true, error: null }))
   const client = {
     from: (table: string) => new MemoryQuery(rows, table),
+    rpc,
   } as unknown as SupabaseClient
-  return { client, rows }
+  return { client, rows, rpc }
 }
 
 describe('Supabase wager repository', () => {
+  it('refuses private repository operations unless the database confirms administrator access', async () => {
+    const { client, rpc } = makeClient()
+    rpc.mockResolvedValue({ data: false, error: null })
+    const repository = createSupabaseRepository(client)
+
+    await expect(repository.loadWorkspace('user-1')).rejects.toThrow(AdministratorAuthorizationError)
+  })
+
   it('maps database records and scopes paginated workspace reads by user ID', async () => {
     const bet = historicalBets[0]
     const { client, rows } = makeClient({
