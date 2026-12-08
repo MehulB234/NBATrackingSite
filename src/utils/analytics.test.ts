@@ -124,10 +124,14 @@ describe('bet settlement and season financials', () => {
     expect(formatPercentage(summary.roi)).toBe('17.16%')
     expect(summary.ladderRecord.wins).toBe(0)
     expect(summary.ladderRecord.losses).toBe(2)
+    expect(formatPercentage(summary.ladderRecord.winPercentage)).toBe('0.00%')
     expect(summary.ladderRecord.netProfit).toBe(-0.35)
+    expect(formatPercentage(summary.ladderRecord.roi)).toBe('-100.00%')
     expect(summary.lottoRecord.wins).toBe(0)
     expect(summary.lottoRecord.losses).toBe(3)
+    expect(formatPercentage(summary.lottoRecord.winPercentage)).toBe('0.00%')
     expect(summary.lottoRecord.netProfit).toBeCloseTo(-0.45, 12)
+    expect(formatPercentage(summary.lottoRecord.roi)).toBe('-100.00%')
 
     expect(timing.overnight.officialRecord.wins).toBe(31)
     expect(timing.overnight.officialRecord.losses).toBe(9)
@@ -238,6 +242,23 @@ describe('bet settlement and season financials', () => {
     expect(summary.lottoRecord.winPercentage).toBe(50)
   })
 
+  it('counts only settled wins and losses in classification records while tracking pushes separately', () => {
+    const ladder = calculateLadderBreakdown([
+      makeBet('ladder-loss', { classification: 'ladder', result: 'loss' }),
+      makeBet('ladder-push', { classification: 'ladder', result: 'push' }),
+      makeBet('ladder-pending', { classification: 'ladder', result: 'pending' }),
+    ])
+
+    expect(ladder.ladderRecord).toMatchObject({
+      totalWagers: 3,
+      settledWagers: 2,
+      wins: 0,
+      losses: 1,
+      pushes: 1,
+      winPercentage: 0,
+    })
+  })
+
   it('does not double-count wagers with overlapping collaborators', () => {
     const summary = calculateSeasonSummary(seasonBets)
     const allStake = seasonBets.filter((bet) => bet.result !== 'pending').reduce((sum, bet) => sum + bet.stakeUnits, 0)
@@ -282,6 +303,33 @@ describe('market, timing, and collaboration analytics', () => {
     expect(marketDirections.find(({ market, direction }) => market === 'PTS' && direction === 'under')?.summary.lottoRecord.losses).toBe(1)
     expect(marketDirections.some(({ market }) => market === 'PRA')).toBe(true)
     expect(marketDirections.map(({ market }) => market)).toContain('PTS')
+  })
+
+  it('summarizes applicable directions with official records and all-classification financials', () => {
+    const directions = calculateDirectionBreakdown([
+      makeBet('official-over-win'),
+      makeBet('ladder-over-loss', { classification: 'ladder', result: 'loss', stakeUnits: 0.25 }),
+      makeBet('lotto-over-push', { classification: 'lotto', result: 'push', stakeUnits: 0.25 }),
+      makeBet('pending-over', { result: 'pending', stakeUnits: 3 }),
+      makeBet('official-under-loss', { direction: 'under', result: 'loss', stakeUnits: 0.5 }),
+      makeBet('not-applicable', { market: 'PARLAY', direction: 'not_applicable', line: null, result: 'loss' }),
+    ])
+    const over = directions.find(({ direction }) => direction === 'over')
+    const under = directions.find(({ direction }) => direction === 'under')
+
+    expect(directions.map(({ direction }) => direction)).toEqual(['over', 'under'])
+    expect(over).toMatchObject({
+      totalWagers: 4,
+      netProfit: 100 / 110 - 0.25,
+      roiUnitsWagered: 1.25,
+    })
+    expect(over?.officialRecord).toMatchObject({ wins: 1, losses: 0, winPercentage: 100 })
+    expect(under).toMatchObject({
+      totalWagers: 1,
+      netProfit: -0.5,
+      roiUnitsWagered: 0.5,
+    })
+    expect(under?.officialRecord).toMatchObject({ wins: 0, losses: 1, winPercentage: 0 })
   })
 
   it('compares overnight and day-of performance without double counting overall bets', () => {

@@ -30,12 +30,15 @@ function CategoryCard({ title, summary }: {
   const record = title === 'Ladders'
     ? summary.ladderRecord
     : title === 'Lottos' ? summary.lottoRecord : summary.officialRecord
+  const recordLabel = title === 'Ladders' || title === 'Lottos'
+    ? `${title.toLowerCase()} record`
+    : 'official record'
   return (
     <article className="category-card">
-      <div className="category-card__header"><span>{title}</span><strong className={tone}>{summary.totalWagers} bets</strong></div>
-      <div className="category-card__record">{record.wins}–{record.losses}<small>{title === 'Ladders' || title === 'Lottos' ? `${title.toLowerCase()} record` : 'official record'}</small></div>
+      <div className="category-card__header"><span>{title}</span><strong className={tone}>{summary.totalWagers} wagers</strong></div>
+      <div className="category-card__record">{record.wins}–{record.losses}<small>{recordLabel}</small></div>
       <div className="category-card__footer">
-        <span>{formatPercentage(summary.officialRecord.winPercentage)} win rate</span>
+        <span>{formatPercentage(record.winPercentage)} win rate</span>
         <strong className={tone}>{formatUnits(summary.netProfit)}u <small>· {formatPercentage(summary.roi)} ROI</small></strong>
       </div>
     </article>
@@ -53,6 +56,10 @@ export function MarketAnalyticsPage() {
   const parlay = calculateDejuicerParlayBreakdown(bets)
   const ladder = calculateLadderBreakdown(bets)
   const lotto = calculateLottoBreakdown(bets)
+  const directionSummaries = [
+    { label: 'Overs', summary: directions.find(({ direction }) => direction === 'over') },
+    { label: 'Unders', summary: directions.find(({ direction }) => direction === 'under') },
+  ].filter((entry): entry is { label: string; summary: (typeof directions)[number] } => entry.summary !== undefined)
   const familyStats = [
     { label: 'Single-stat', summary: singleStat },
     { label: 'Combo props', summary: combo },
@@ -101,22 +108,25 @@ export function MarketAnalyticsPage() {
             </section>
           </div>
 
-          <div className="dashboard-grid dashboard-grid--balanced">
-            <section className="panel chart-panel">
-              <div className="panel-heading"><div><h2>Over vs. under</h2><p>Directional performance across applicable selections</p></div></div>
-              <ProfitMetricChart data={directions.map(({ direction, netProfit }) => ({ label: direction, value: netProfit }))} label="Net profit" horizontal={false} height={240} />
-            </section>
-            <section className="panel chart-panel">
-              <div className="panel-heading"><div><h2>Direction win rate</h2><p>Official record only</p></div></div>
-              <ProfitMetricChart
-                data={directions.map(({ direction, officialRecord }) => ({ label: direction, value: officialRecord.winPercentage }))}
-                label="Official win rate"
-                format="percentage"
-                horizontal={false}
-                height={240}
-              />
-            </section>
-          </div>
+          <section className="panel chart-panel">
+            <div className="panel-heading"><div><h2>Over vs. under</h2><p>Official records; financial totals include all classifications.</p></div></div>
+            {directionSummaries.length === 0 ? (
+              <EmptyState title="No over/under data" description="Only applicable over and under selections are included in this comparison." />
+            ) : (
+              <>
+                <div className="category-card-grid category-card-grid--two">
+                  {directionSummaries.map(({ label, summary }) => <CategoryCard key={label} title={label} summary={summary} />)}
+                </div>
+                <div className="subsection-title"><h3>Profit comparison</h3></div>
+                <ProfitMetricChart
+                  data={directionSummaries.map(({ label, summary }) => ({ label, value: summary.netProfit }))}
+                  label="Net profit"
+                  horizontal={false}
+                  height={210}
+                />
+              </>
+            )}
+          </section>
 
           <BreakdownTable
             title="Market-by-direction detail"

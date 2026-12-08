@@ -109,8 +109,8 @@ export function OverviewPage() {
     .slice(0, 6)
   const hasSettled = summary.settledWagers > 0
   const categories = [
-    { label: 'Ladders', summary: ladder },
-    { label: 'Lottos', summary: lotto },
+    { label: 'Ladders', summary: ladder, record: ladder.ladderRecord },
+    { label: 'Lottos', summary: lotto, record: lotto.lottoRecord },
   ]
 
   return (
@@ -235,10 +235,10 @@ export function OverviewPage() {
           </div>
 
           <div className="dashboard-grid dashboard-grid--three dashboard-grid--spaced">
-            {categories.map(({ label, summary: category }) => (
+            {categories.map(({ label, summary: category, record }) => (
               <section className="panel compact-panel" key={label}>
                 <div className="panel-heading"><div><h2>{label}</h2><p>Separate classification performance</p></div></div>
-                <QuickStat label="Record" value={`${category.officialRecord.wins}–${category.officialRecord.losses}`} detail={`${category.totalWagers} wagers`} />
+                <QuickStat label="Record" value={`${record.wins}–${record.losses}`} detail={`${category.totalWagers} wagers · ${formatPercentage(record.winPercentage)} win rate`} />
                 <QuickStat label="Net · ROI" value={`${formatUnits(category.netProfit)}u · ${formatPercentage(category.roi)}`} detail={`${formatUnits(category.unitsWagered)}u wagered`} tone={category.netProfit >= 0 ? 'positive' : 'negative'} />
               </section>
             ))}
